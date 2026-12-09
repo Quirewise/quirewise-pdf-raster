@@ -414,6 +414,30 @@ static void test_alpha(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_blend_mode(void) {
+    QwPdfViewDoc *doc = open_fixture("blend-multiply.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    const uint8_t *left;
+    const uint8_t *right;
+
+    CHECK(doc != NULL, "blend fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "blend page rasterizes");
+    left = pixel_at(&image, 2, 4);
+    right = pixel_at(&image, 12, 4);
+    CHECK(left[0] > 200 && left[1] < 60 && left[2] < 60,
+          "left half stays red");
+    CHECK(right[0] < 40 && right[1] < 40 && right[2] < 40,
+          "blue multiplied over red is black");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -428,6 +452,7 @@ int main(void) {
     test_stroke();
     test_viewport_and_truncation();
     test_alpha();
+    test_blend_mode();
     test_radial_shading();
     test_mesh();
     if (failures != 0) {

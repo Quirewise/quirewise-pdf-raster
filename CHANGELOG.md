@@ -1,5 +1,13 @@
 ﻿# Changelog
 
+## 0.9.0 - 2026-12-09
+
+- Blend modes are applied: Normal/Multiply/Screen/Overlay/Darken/Lighten/
+  ColorDodge/ColorBurn/HardLight/SoftLight/Difference/Exclusion plus the
+  non-separable Hue/Saturation/Color/Luminosity, composited with constant
+  alpha. Adds a multiply fixture, test and golden (12 raster fixtures).
+
+
 ## 0.8.0 - 2026-12-09
 
 - Constant transparency: fill/stroke alpha ops blend with the background
