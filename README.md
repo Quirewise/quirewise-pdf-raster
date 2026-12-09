@@ -11,7 +11,8 @@ be uploaded as a texture or written as PNG by a host.
 - 路径填充：`re`/`m`/`l`/`c`/`h`，非零与奇偶规则，曲线自适应折线化；
 - 矩形裁剪（`W n`）：按像素掩码求交；
 - 图形状态：`q/Q`、填充色、线宽（线宽记录但描边暂不绘制）；
-- 轴向渐变：`SHADING_AXIAL`（含 ramp stops），径向/网格暂跳过；
+- 渐变：`SHADING_AXIAL`、`SHADING_RADIAL`（逐像素解两圆参数，含 ramp stops
+  与 extend），`MESH_GOURAUD`（三角形重心坐标插值）；
 - 图像：8 位灰度/RGB/CMYK 原始样本（XObject + 内联），单位正方形 + CTM，
   最近邻采样并应用裁剪；JPEG（DCT）载荷经 quirewise-jpeg 解码后绘制；JP2 暂跳过；
 - 页面范围：`CropBox`，按 `options->scale` 缩放，像素预算 `max_pixels`；

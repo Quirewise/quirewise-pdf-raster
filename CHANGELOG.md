@@ -1,5 +1,14 @@
 ﻿# Changelog
 
+## 0.4.0 - 2026-12-09
+
+- Radial shadings (SHADING_RADIAL) are filled by solving the two-circle
+  parameter per pixel, honouring extend flags and the ramp stops.
+- Gouraud meshes (MESH_GOURAUD) are filled triangle by triangle with
+  barycentric colour interpolation and clip coverage. Adds fixtures, tests
+  and goldens (8 raster fixtures).
+
+
 ## 0.3.0 - 2026-12-09
 
 - JPEG images: `image/jpeg` payloads are decoded with quirewise-jpeg and

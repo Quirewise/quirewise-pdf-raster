@@ -251,6 +251,59 @@ static void test_jpeg_image(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_radial_shading(void) {
+    QwPdfViewDoc *doc = open_fixture("shading-radial.pdf");
+    QwPdfRasterImage image;
+    QwPdfViewPageInfo info;
+    QwPdfRasterOptions options;
+    const uint8_t *center;
+    const uint8_t *outer;
+
+    CHECK(doc != NULL, "radial fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_view_page_info(doc, 0u, &info) == QW_STATUS_OK, "radial info");
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "radial rasterizes");
+    CHECK(image.ops_skipped == 0u, "radial op is applied");
+    center = pixel_at(&image, (int)(60.0 - info.crop_box.x0),
+                      (int)(info.crop_box.y1 - 70.0));
+    outer = pixel_at(&image, (int)(150.0 - info.crop_box.x0),
+                     (int)(info.crop_box.y1 - 70.0));
+    CHECK(center[0] > 180 && center[1] > 180 && center[2] < 100,
+          "radial centre is yellow");
+    CHECK(outer[2] > 150 && outer[0] < 120, "radial outer is blue");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
+static void test_mesh(void) {
+    QwPdfViewDoc *doc = open_fixture("mesh-gouraud.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    const uint8_t *red;
+    const uint8_t *green;
+    const uint8_t *blue;
+
+    CHECK(doc != NULL, "mesh fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "mesh rasterizes");
+    CHECK(image.ops_skipped == 0u, "mesh op is applied");
+    red = pixel_at(&image, 1, 199);
+    green = pixel_at(&image, 8, 199);
+    blue = pixel_at(&image, 1, 191);
+    CHECK(red[0] > 150 && red[1] < 120, "mesh corner is red");
+    CHECK(green[1] > 150 && green[0] < 120, "mesh corner is green");
+    CHECK(blue[2] > 150 && blue[0] < 120, "mesh corner is blue");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -261,6 +314,8 @@ int main(void) {
     test_locked();
     test_image();
     test_jpeg_image();
+    test_radial_shading();
+    test_mesh();
     if (failures != 0) {
         fprintf(stderr, "pdf_raster_test: %d failure(s)\n", failures);
         return 1;
