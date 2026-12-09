@@ -353,6 +353,47 @@ static void test_stroke(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_viewport_and_truncation(void) {
+    QwPdfViewDoc *doc = open_fixture("fill-rect.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+
+    CHECK(doc != NULL, "viewport fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    options.has_viewport = 1;
+    options.viewport_x0 = 2.0;
+    options.viewport_y0 = 2.0;
+    options.viewport_x1 = 14.0;
+    options.viewport_y1 = 6.0;
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "viewport rasterizes");
+    CHECK(image.width == 12 && image.height == 4, "viewport dimensions");
+    CHECK(image.truncated == 0, "viewport is not truncated");
+    CHECK(pixel_at(&image, 6, 2)[0] == 255 &&
+              pixel_at(&image, 6, 2)[1] == 0,
+          "viewport keeps the red fill");
+    qw_pdf_raster_image_free(&image);
+
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    options.has_viewport = 1;
+    options.viewport_x0 = 2.0;
+    options.viewport_y0 = 2.0;
+    options.viewport_x1 = 14.0;
+    options.viewport_y1 = 6.0;
+    options.max_pixels = 10u;
+    options.allow_truncated = 1;
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "truncated raster returns an image");
+    CHECK(image.truncated == 1, "truncated flag");
+    CHECK(image.width == 12 && image.height == 1, "truncated height");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -365,6 +406,7 @@ int main(void) {
     test_jpeg_image();
     test_jp2_image();
     test_stroke();
+    test_viewport_and_truncation();
     test_radial_shading();
     test_mesh();
     if (failures != 0) {

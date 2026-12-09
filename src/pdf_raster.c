@@ -824,6 +824,8 @@ QwStatus qw_pdf_raster_options_init(QwPdfRasterOptions *options) {
     options->scale = 1.0;
     options->background = 0xFFFFFFFFu;
     options->max_pixels = QW_RASTER_DEFAULT_PIXELS;
+    options->has_viewport = 0;
+    options->allow_truncated = 0;
     return QW_STATUS_OK;
 }
 
@@ -859,25 +861,48 @@ QwStatus qw_pdf_raster_page(const QwPdfViewDoc *doc, size_t index,
         return status;
     }
     {
+        double page_x0 = info.crop_box.x0;
+        double page_y1 = info.crop_box.y1;
         double width = info.width > 0.0 ? info.width : info.media_box.x1 -
                                                        info.media_box.x0;
         double height = info.height > 0.0 ? info.height : info.media_box.y1 -
                                                          info.media_box.y0;
-        int device_width = (int)ceil(width * scale);
-        int device_height = (int)ceil(height * scale);
+        int device_width;
+        int device_height;
+        int truncated = 0;
+
+        if (options->has_viewport) {
+            page_x0 = options->viewport_x0;
+            page_y1 = options->viewport_y1;
+            width = options->viewport_x1 - options->viewport_x0;
+            height = options->viewport_y1 - options->viewport_y0;
+        }
+        if (width <= 0.0 || height <= 0.0) {
+            return QW_STATUS_ERR_INVALID_ARGUMENT;
+        }
+        device_width = (int)ceil(width * scale);
+        device_height = (int)ceil(height * scale);
         if (device_width <= 0 || device_height <= 0) {
             return QW_STATUS_ERR_INVALID_ARGUMENT;
         }
         pixels = (size_t)device_width * (size_t)device_height;
         if (pixels > max_pixels) {
-            return QW_STATUS_ERR_RESOURCE_LIMIT;
+            if (!options->allow_truncated) {
+                return QW_STATUS_ERR_RESOURCE_LIMIT;
+            }
+            device_height = (int)(max_pixels / (size_t)device_width);
+            if (device_height < 1) {
+                device_height = 1;
+            }
+            pixels = (size_t)device_width * (size_t)device_height;
+            truncated = 1;
         }
         memset(&ctx, 0, sizeof(ctx));
         ctx.width = device_width;
         ctx.height = device_height;
         ctx.scale = scale;
-        ctx.x0 = info.crop_box.x0;
-        ctx.y1 = info.crop_box.y1;
+        ctx.x0 = page_x0;
+        ctx.y1 = page_y1;
         ctx.pixels = (uint8_t *)malloc(pixels * 4u);
         if (ctx.pixels == NULL) {
             return QW_STATUS_ERR_OUT_OF_MEMORY;
@@ -1024,6 +1049,7 @@ QwStatus qw_pdf_raster_page(const QwPdfViewDoc *doc, size_t index,
         out_image->bytes = pixels * 4u;
         out_image->ops_applied = ctx.applied;
         out_image->ops_skipped = ctx.skipped;
+        out_image->truncated = truncated;
         free(ctx.path);
         free(ctx.clip);
         return QW_STATUS_OK;

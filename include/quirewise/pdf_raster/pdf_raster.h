@@ -20,7 +20,7 @@
 extern "C" {
 #endif
 
-#define QUIREWISE_PDF_RASTER_ABI_VERSION 1u
+#define QUIREWISE_PDF_RASTER_ABI_VERSION 2u
 
 typedef struct QwPdfRasterOptions {
     size_t struct_size;     /* sizeof(QwPdfRasterOptions) */
@@ -29,6 +29,17 @@ typedef struct QwPdfRasterOptions {
     double origin_y;
     uint32_t background;    /* 0xAABBGGRR, default 0xFFFFFFFF (white) */
     size_t max_pixels;      /* budget; 0 = 4096x4096 default */
+    /* Optional page-space viewport (PDF user space). When set, the image covers
+     * exactly this rectangle instead of the page CropBox. */
+    int has_viewport;
+    double viewport_x0;
+    double viewport_y0;
+    double viewport_x1;
+    double viewport_y1;
+    /* When the pixel budget cannot cover the extent: 0 reports
+     * ERR_RESOURCE_LIMIT, 1 renders the top part and marks the image
+     * truncated. */
+    int allow_truncated;
 } QwPdfRasterOptions;
 
 typedef struct QwPdfRasterImage {
@@ -39,6 +50,7 @@ typedef struct QwPdfRasterImage {
     size_t bytes;
     size_t ops_applied;
     size_t ops_skipped;
+    int truncated;          /* 1 when the budget clipped the extent */
 } QwPdfRasterImage;
 
 /* Fills options with the defaults above. */

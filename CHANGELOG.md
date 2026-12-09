@@ -1,5 +1,14 @@
 ﻿# Changelog
 
+## 0.7.0 - 2026-12-09
+
+- Viewport rendering (R17): options.has_viewport + viewport_* render exactly
+  a page-space rectangle, which also covers low-DPI thumbnails (R16).
+- Budget truncation: with allow_truncated the extent keeps the full width and
+  clips rows to the budget, and QwPdfRasterImage.truncated reports it. ABI 2
+  (options/image structs grew).
+
+
 ## 0.6.0 - 2026-12-09
 
 - Strokes: STROKE draws every path segment with the current line width

@@ -18,6 +18,8 @@ be uploaded as a texture or written as PNG by a host.
   最近邻采样并应用裁剪；JPEG（DCT）经 quirewise-jpeg、JPEG 2000（JPX）经
   quirewise-jp2 解码后绘制；
 - 页面范围：`CropBox`，按 `options->scale` 缩放，像素预算 `max_pixels`；
+- 视口：`has_viewport` + `viewport_{x0,y0,x1,y1}` 只渲染页面指定矩形（缩略图）；
+- 截断：预算不足时 `allow_truncated` 保留整宽、裁剪行，`image.truncated` 置 1；
 - 加密句柄：`ERR_SECURITY`。
 
 暂不支持（计入 `ops_skipped`）：文本、图像（XObject/内联）、描边、径向渐变、
