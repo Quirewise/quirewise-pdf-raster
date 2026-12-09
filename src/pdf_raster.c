@@ -21,6 +21,9 @@ typedef struct RasterState {
     double fill[3];
     uint8_t *clip;
     int has_clip;
+    double fill_alpha;
+    double stroke_alpha;
+    int blend_mode;
 } RasterState;
 
 typedef struct RasterCtx {
@@ -32,6 +35,9 @@ typedef struct RasterCtx {
     double y1; /* crop box top */
     double fill[3];
     double stroke[3];
+    double fill_alpha;
+    double stroke_alpha;
+    int blend_mode;
     double line_width;
     uint8_t *clip;
     RasterPoint *path;
@@ -245,7 +251,8 @@ static void qw_raster_fill(RasterCtx *ctx, const QwPdfRenderOp *op,
     for (y = 0; y < ctx->height; ++y) {
         for (x = 0; x < ctx->width; ++x) {
             if (mask[(size_t)y * (size_t)ctx->width + (size_t)x] != 0u) {
-                qw_raster_blend(ctx, x, y, ctx->fill, 255);
+                qw_raster_blend(ctx, x, y, ctx->fill,
+                                (int)(255.0 * ctx->fill_alpha));
             }
         }
     }
@@ -448,7 +455,8 @@ static void qw_raster_image(RasterCtx *ctx, const QwPdfRenderOp *op,
                     rgb[1] = (1.0 - m) * (1.0 - k);
                     rgb[2] = (1.0 - yy) * (1.0 - k);
                 }
-                qw_raster_blend(ctx, x, y, rgb, 255);
+                qw_raster_blend(ctx, x, y, rgb,
+                                (int)(255.0 * ctx->fill_alpha));
             }
         }
     }
@@ -533,7 +541,8 @@ static void qw_raster_axial(RasterCtx *ctx, const QwPdfRenderOp *op,
                 rgb[1] = s->data.shading.g0 + (s->data.shading.g1 - s->data.shading.g0) * t;
                 rgb[2] = s->data.shading.b0 + (s->data.shading.b1 - s->data.shading.b0) * t;
             }
-            qw_raster_blend(ctx, x, y, rgb, 255);
+            qw_raster_blend(ctx, x, y, rgb,
+                                (int)(255.0 * ctx->fill_alpha));
         }
     }
     (void)i;
@@ -599,7 +608,8 @@ static void qw_raster_stroke(RasterCtx *ctx, const QwPdfRenderOp *op) {
                 distance = sqrt((px - cx) * (px - cx) +
                                 (py - cy) * (py - cy));
                 if (distance <= half_width) {
-                    qw_raster_blend(ctx, x, y, ctx->stroke, 255);
+                    qw_raster_blend(ctx, x, y, ctx->stroke,
+                                    (int)(255.0 * ctx->stroke_alpha));
                 }
             }
         }
@@ -690,7 +700,8 @@ static void qw_raster_radial(RasterCtx *ctx, const QwPdfRenderOp *op,
                          (op->data.shading_radial.b1 -
                           op->data.shading_radial.b0) * t;
             }
-            qw_raster_blend(ctx, x, y, rgb, 255);
+            qw_raster_blend(ctx, x, y, rgb,
+                                (int)(255.0 * ctx->fill_alpha));
         }
     }
 }
@@ -775,7 +786,8 @@ static void qw_raster_mesh(RasterCtx *ctx, const QwPdfRenderOp *op,
                 rgb[0] = w0 * p[0].r + w1 * p[1].r + w2 * p[2].r;
                 rgb[1] = w0 * p[0].g + w1 * p[1].g + w2 * p[2].g;
                 rgb[2] = w0 * p[0].b + w1 * p[1].b + w2 * p[2].b;
-                qw_raster_blend(ctx, x, y, rgb, 255);
+                qw_raster_blend(ctx, x, y, rgb,
+                                (int)(255.0 * ctx->fill_alpha));
             }
         }
     }
@@ -788,6 +800,9 @@ static void qw_raster_save(RasterCtx *ctx) {
     }
     state = &ctx->saves[ctx->save_depth++];
     memcpy(state->fill, ctx->fill, sizeof(state->fill));
+    state->fill_alpha = ctx->fill_alpha;
+    state->stroke_alpha = ctx->stroke_alpha;
+    state->blend_mode = ctx->blend_mode;
     state->clip = NULL;
     state->has_clip = ctx->clip != NULL;
     if (ctx->clip != NULL) {
@@ -807,6 +822,9 @@ static void qw_raster_restore(RasterCtx *ctx) {
     }
     state = &ctx->saves[--ctx->save_depth];
     memcpy(ctx->fill, state->fill, sizeof(ctx->fill));
+    ctx->fill_alpha = state->fill_alpha;
+    ctx->stroke_alpha = state->stroke_alpha;
+    ctx->blend_mode = state->blend_mode;
     free(ctx->clip);
     ctx->clip = state->clip;
     if (!state->has_clip) {
@@ -915,6 +933,8 @@ QwStatus qw_pdf_raster_page(const QwPdfViewDoc *doc, size_t index,
             pixel[3] = (uint8_t)((background >> 24) & 0xffu);
         }
         ctx.line_width = 1.0;
+        ctx.fill_alpha = 1.0;
+        ctx.stroke_alpha = 1.0;
         memset(&list, 0, sizeof(list));
         status = qw_pdf_render_page((QwPdfViewDoc *)doc, index, &list);
         if (status != QW_STATUS_OK) {
@@ -1005,6 +1025,15 @@ QwStatus qw_pdf_raster_page(const QwPdfViewDoc *doc, size_t index,
                 break;
             case QW_PDF_RENDER_OP_SET_LINE_WIDTH:
                 ctx.line_width = op->data.line.width;
+                break;
+            case QW_PDF_RENDER_OP_SET_FILL_ALPHA:
+                ctx.fill_alpha = op->data.alpha.alpha;
+                break;
+            case QW_PDF_RENDER_OP_SET_STROKE_ALPHA:
+                ctx.stroke_alpha = op->data.alpha.alpha;
+                break;
+            case QW_PDF_RENDER_OP_SET_BLEND_MODE:
+                ctx.blend_mode = op->data.blend.mode;
                 break;
             case QW_PDF_RENDER_OP_SET_TRANSFORM:
                 /* Geometry already carries the CTM. */

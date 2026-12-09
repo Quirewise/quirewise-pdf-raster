@@ -1,5 +1,13 @@
 ﻿# Changelog
 
+## 0.8.0 - 2026-12-09
+
+- Constant transparency: fill/stroke alpha ops blend with the background
+  (fills, images, shading, strokes), saved/restored with q/Q; blend mode
+  is tracked but not applied yet. Adds an alpha fixture, tests and
+  goldens (11 raster fixtures).
+
+
 ## 0.7.0 - 2026-12-09
 
 - Viewport rendering (R17): options.has_viewport + viewport_* render exactly

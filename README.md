@@ -10,7 +10,8 @@ be uploaded as a texture or written as PNG by a host.
 
 - 路径填充：`re`/`m`/`l`/`c`/`h`，非零与奇偶规则，曲线自适应折线化；
 - 矩形裁剪（`W n`）：按像素掩码求交；
-- 图形状态：`q/Q`、填充色、描边色、线宽；
+- 图形状态：`q/Q`、填充色、描边色、线宽、填充/描边常量透明度（ca/CA）；
+  混合模式记录但不应用；
 - 描边：按线宽的距离场绘制，圆头/圆角（端点覆盖）；
 - 渐变：`SHADING_AXIAL`、`SHADING_RADIAL`（逐像素解两圆参数，含 ramp stops
   与 extend），`MESH_GOURAUD`（三角形重心坐标插值）；

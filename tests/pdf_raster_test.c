@@ -394,6 +394,26 @@ static void test_viewport_and_truncation(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_alpha(void) {
+    QwPdfViewDoc *doc = open_fixture("alpha-fill.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    const uint8_t *p;
+
+    CHECK(doc != NULL, "alpha fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "alpha page rasterizes");
+    p = pixel_at(&image, 8, 4);
+    CHECK(p[0] > 100 && p[0] < 160, "alpha red channel is halved");
+    CHECK(p[2] > 230, "alpha keeps blue strong");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -407,6 +427,7 @@ int main(void) {
     test_jp2_image();
     test_stroke();
     test_viewport_and_truncation();
+    test_alpha();
     test_radial_shading();
     test_mesh();
     if (failures != 0) {
