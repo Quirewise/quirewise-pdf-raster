@@ -1,0 +1,115 @@
+cmake_minimum_required(VERSION 3.21)
+project(QuirewisePdfRaster VERSION 0.1.0 LANGUAGES C)
+
+# Quirewise PDF raster: RGBA8 consumer of the render display list (v1 subset).
+
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
+include(CTest)
+
+option(QUIREWISE_PDF_RASTER_BUILD_SHARED "Build as a shared library" OFF)
+
+if(QUIREWISE_PDF_RASTER_BUILD_SHARED)
+    set(QW_LIBRARY_TYPE SHARED)
+else()
+    set(QW_LIBRARY_TYPE STATIC)
+endif()
+
+if(NOT TARGET Quirewise::Types)
+    if(QUIREWISE_TYPES_SOURCE_DIR)
+        add_subdirectory("${QUIREWISE_TYPES_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/quirewise-types")
+    else()
+        find_package(QuirewiseTypes CONFIG REQUIRED)
+    endif()
+endif()
+if(NOT TARGET Quirewise::Core)
+    if(QUIREWISE_CORE_SOURCE_DIR)
+        add_subdirectory("${QUIREWISE_CORE_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/quirewise-core")
+    else()
+        find_package(QuirewiseCore CONFIG REQUIRED)
+    endif()
+endif()
+if(NOT TARGET Quirewise::Pdf)
+    if(QUIREWISE_PDF_SOURCE_DIR)
+        add_subdirectory("${QUIREWISE_PDF_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/quirewise-pdf")
+    else()
+        find_package(QuirewisePdf CONFIG REQUIRED)
+    endif()
+endif()
+if(NOT TARGET Quirewise::PdfView)
+    if(QUIREWISE_PDF_VIEW_SOURCE_DIR)
+        add_subdirectory("${QUIREWISE_PDF_VIEW_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/quirewise-pdf-view")
+    else()
+        find_package(QuirewisePdfView CONFIG REQUIRED)
+    endif()
+endif()
+if(NOT TARGET Quirewise::PdfRender)
+    if(QUIREWISE_PDF_RENDER_SOURCE_DIR)
+        add_subdirectory("${QUIREWISE_PDF_RENDER_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/quirewise-pdf-render")
+    else()
+        find_package(QuirewisePdfRender CONFIG REQUIRED)
+    endif()
+endif()
+
+add_library(quirewise_pdf_raster ${QW_LIBRARY_TYPE}
+    src/pdf_raster.c)
+add_library(Quirewise::PdfRaster ALIAS quirewise_pdf_raster)
+set_target_properties(quirewise_pdf_raster PROPERTIES
+    EXPORT_NAME PdfRaster
+    OUTPUT_NAME quirewise_pdf_raster
+    POSITION_INDEPENDENT_CODE ON
+    C_STANDARD 11
+    C_STANDARD_REQUIRED ON)
+target_link_libraries(quirewise_pdf_raster
+    PUBLIC Quirewise::Types Quirewise::Core Quirewise::Pdf Quirewise::PdfView
+           Quirewise::PdfRender)
+target_compile_features(quirewise_pdf_raster PUBLIC c_std_11)
+target_include_directories(quirewise_pdf_raster
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+if(MSVC)
+    target_compile_options(quirewise_pdf_raster PRIVATE /W4)
+else()
+    target_compile_options(quirewise_pdf_raster PRIVATE -Wall -Wextra -Wpedantic
+        -Wshadow -Wstrict-prototypes -Wmissing-prototypes)
+endif()
+if(UNIX)
+    target_link_libraries(quirewise_pdf_raster PUBLIC m)
+endif()
+
+install(TARGETS quirewise_pdf_raster EXPORT QuirewisePdfRasterTargets
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+install(EXPORT QuirewisePdfRasterTargets
+    NAMESPACE Quirewise::
+    FILE QuirewisePdfRasterTargets.cmake
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/QuirewisePdfRaster)
+configure_package_config_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/QuirewisePdfRasterConfig.cmake.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/QuirewisePdfRasterConfig.cmake"
+    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/QuirewisePdfRaster)
+write_basic_package_version_file(
+    "${CMAKE_CURRENT_BINARY_DIR}/QuirewisePdfRasterConfigVersion.cmake"
+    VERSION ${PROJECT_VERSION}
+    COMPATIBILITY SameMajorVersion)
+install(FILES
+    "${CMAKE_CURRENT_BINARY_DIR}/QuirewisePdfRasterConfig.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/QuirewisePdfRasterConfigVersion.cmake"
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/QuirewisePdfRaster)
+
+if(BUILD_TESTING)
+    add_executable(quirewise_pdf_raster_test tests/pdf_raster_test.c)
+    target_compile_features(quirewise_pdf_raster_test PRIVATE c_std_11)
+    target_link_libraries(quirewise_pdf_raster_test PRIVATE Quirewise::PdfRaster)
+    if(MSVC)
+        target_compile_options(quirewise_pdf_raster_test PRIVATE /W4)
+    else()
+        target_compile_options(quirewise_pdf_raster_test PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME quirewise_pdf_raster_test COMMAND quirewise_pdf_raster_test)
+    set_tests_properties(quirewise_pdf_raster_test PROPERTIES
+        ENVIRONMENT "QW_PDF_RASTER_DATA_DIR=${CMAKE_CURRENT_SOURCE_DIR}/tests/data/pdf")
+endif()

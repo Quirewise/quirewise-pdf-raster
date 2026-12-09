@@ -1,0 +1,217 @@
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "quirewise/pdf_raster/pdf_raster.h"
+
+static int failures;
+
+#define CHECK(cond, label)                                                     \
+    do {                                                                       \
+        if (!(cond)) {                                                         \
+            fprintf(stderr, "pdf_raster_test: %s\n", label);                   \
+            ++failures;                                                        \
+        }                                                                      \
+    } while (0)
+
+static char *fixture_path(const char *name) {
+    const char *dir = getenv("QW_PDF_RASTER_DATA_DIR");
+    static char buffer[1024];
+    if (dir == NULL) {
+        return NULL;
+    }
+    snprintf(buffer, sizeof(buffer), "%s/%s", dir, name);
+    return buffer;
+}
+
+static QwPdfViewDoc *open_fixture(const char *name) {
+    QwPdfViewDoc *doc = NULL;
+    char *path = fixture_path(name);
+    if (path == NULL) {
+        return NULL;
+    }
+    if (qw_pdf_view_open_file(path, NULL, &doc, NULL) != QW_STATUS_OK) {
+        return NULL;
+    }
+    return doc;
+}
+
+static const uint8_t *pixel_at(const QwPdfRasterImage *image, int x, int y) {
+    return image->pixels + ((size_t)y * (size_t)image->width + (size_t)x) * 4u;
+}
+
+static int is_white(const uint8_t *p) {
+    return p[0] > 250 && p[1] > 250 && p[2] > 250;
+}
+
+static void test_options(void) {
+    QwPdfRasterOptions options;
+    CHECK(qw_pdf_raster_options_init(&options) == QW_STATUS_OK,
+          "options init");
+    CHECK(options.struct_size == sizeof(QwPdfRasterOptions), "options size");
+    CHECK(options.scale == 1.0, "default scale");
+    CHECK(qw_pdf_raster_options_init(NULL) == QW_STATUS_ERR_INVALID_ARGUMENT,
+          "null options");
+}
+
+static void test_fill_rect(void) {
+    QwPdfViewDoc *doc = open_fixture("fill-rect.pdf");
+    QwPdfRasterImage image;
+    QwPdfViewPageInfo info;
+    QwPdfRasterOptions options;
+    int x, y;
+
+    CHECK(doc != NULL, "fill-rect opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_view_page_info(doc, 0u, &info) == QW_STATUS_OK, "page info");
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "fill-rect rasterizes");
+    CHECK(image.width == (int)ceil(info.width), "fill-rect width");
+    CHECK(image.height == (int)ceil(info.height), "fill-rect height");
+    CHECK(image.pixels != NULL && image.bytes ==
+              (size_t)image.width * (size_t)image.height * 4u,
+          "fill-rect bytes");
+    x = (int)((8.0 - info.crop_box.x0) * 1.0);
+    y = (int)((info.crop_box.y1 - 4.0) * 1.0);
+    CHECK(!is_white(pixel_at(&image, x, y)), "fill-rect inside is filled");
+    CHECK(is_white(pixel_at(&image, 1, 1)), "fill-rect outside is blank");
+    qw_pdf_raster_image_free(&image);
+    CHECK(image.pixels == NULL, "image free clears");
+    qw_pdf_view_close(doc);
+}
+
+static void test_clip(void) {
+    QwPdfViewDoc *doc = open_fixture("clip-fill.pdf");
+    QwPdfRasterImage image;
+    QwPdfViewPageInfo info;
+    QwPdfRasterOptions options;
+
+    CHECK(doc != NULL, "clip-fill opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_view_page_info(doc, 0u, &info) == QW_STATUS_OK, "clip info");
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "clip-fill rasterizes");
+    {
+        int inside_x = (int)((7.0 - info.crop_box.x0));
+        int y = (int)((info.crop_box.y1 - 4.0));
+        CHECK(!is_white(pixel_at(&image, inside_x, y)),
+              "clip-fill inside clip");
+    }
+    {
+        int outside_x = (int)((3.0 - info.crop_box.x0));
+        int y = (int)((info.crop_box.y1 - 4.0));
+        CHECK(is_white(pixel_at(&image, outside_x, y)),
+              "clip-fill outside clip stays blank");
+    }
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
+static void test_bezier(void) {
+    QwPdfViewDoc *doc = open_fixture("bezier-circle.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    size_t i;
+    size_t dark = 0u;
+
+    CHECK(doc != NULL, "bezier opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "bezier rasterizes");
+    for (i = 0u; i < (size_t)image.width * (size_t)image.height; ++i) {
+        const uint8_t *p = image.pixels + i * 4u;
+        if (p[0] < 200 && p[1] < 200 && p[2] < 200) {
+            ++dark;
+        }
+    }
+    CHECK(dark > 100u, "bezier fills its circle");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
+static void test_shading(void) {
+    QwPdfViewDoc *doc = open_fixture("shading-axial.pdf");
+    QwPdfRasterImage image;
+    QwPdfViewPageInfo info;
+    QwPdfRasterOptions options;
+    const uint8_t *left;
+    const uint8_t *right;
+
+    CHECK(doc != NULL, "shading opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_view_page_info(doc, 0u, &info) == QW_STATUS_OK,
+          "shading info");
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "shading rasterizes");
+    left = pixel_at(&image, (int)(25.0 - info.crop_box.x0),
+                    (int)(info.crop_box.y1 - 30.0));
+    right = pixel_at(&image, (int)(115.0 - info.crop_box.x0),
+                     (int)(info.crop_box.y1 - 30.0));
+    CHECK(left[0] > 180 && left[2] < 80, "axial shading starts red");
+    CHECK(right[2] > 180 && right[0] < 80, "axial shading ends blue");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
+static void test_budget_and_scale(void) {
+    QwPdfViewDoc *doc = open_fixture("fill-rect.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+
+    CHECK(doc != NULL, "scale fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    options.max_pixels = 4u;
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) ==
+              QW_STATUS_ERR_RESOURCE_LIMIT,
+          "budget is enforced");
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    options.scale = 0.5;
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "half scale rasterizes");
+    CHECK(image.width > 0 && image.height > 0, "half scale dims");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
+static void test_locked(void) {
+    QwPdfViewDoc *doc = open_fixture("encrypted-rc4.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+
+    CHECK(doc != NULL, "encrypted opens as locked handle");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) ==
+              QW_STATUS_ERR_SECURITY,
+          "locked page is rejected");
+    qw_pdf_view_close(doc);
+}
+
+int main(void) {
+    test_options();
+    test_fill_rect();
+    test_clip();
+    test_bezier();
+    test_shading();
+    test_budget_and_scale();
+    test_locked();
+    if (failures != 0) {
+        fprintf(stderr, "pdf_raster_test: %d failure(s)\n", failures);
+        return 1;
+    }
+    printf("pdf_raster_test: ok\n");
+    return 0;
+}

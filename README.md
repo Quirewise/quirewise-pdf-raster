@@ -1,0 +1,44 @@
+# Quirewise PDF raster
+
+RGBA8 rasterizer for the Quirewise PDF display list. It consumes
+`quirewise-pdf-render` output and produces a top-down RGBA byte image that can
+be uploaded as a texture or written as PNG by a host.
+
+## 状态（v1）
+
+已实现：
+
+- 路径填充：`re`/`m`/`l`/`c`/`h`，非零与奇偶规则，曲线自适应折线化；
+- 矩形裁剪（`W n`）：按像素掩码求交；
+- 图形状态：`q/Q`、填充色、线宽（线宽记录但描边暂不绘制）；
+- 轴向渐变：`SHADING_AXIAL`（含 ramp stops），径向/网格暂跳过；
+- 页面范围：`CropBox`，按 `options->scale` 缩放，像素预算 `max_pixels`；
+- 加密句柄：`ERR_SECURITY`。
+
+暂不支持（计入 `ops_skipped`）：文本、图像（XObject/内联）、描边、径向渐变、
+网格阴影、透明组。
+
+## 用法
+
+```c
+QwPdfRasterOptions options;
+qw_pdf_raster_options_init(&options);
+options.scale = 1.5;              /* 1.5 px per point */
+QwPdfRasterImage image;
+QwStatus status = qw_pdf_raster_page(doc, 0, &options, &image);
+/* image.pixels: RGBA, image.width x image.height */
+qw_pdf_raster_image_free(&image);
+```
+
+## 构建
+
+```powershell
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release `
+  -DQUIREWISE_TYPES_SOURCE_DIR=../quirewise-types `
+  -DQUIREWISE_CORE_SOURCE_DIR=../quirewise-core `
+  ... -DQUIREWISE_PDF_RENDER_SOURCE_DIR=../quirewise-pdf-render
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+依赖：types → core → pdf → pdf-view → pdf-render → pdf-raster（严格 DAG）。
