@@ -100,6 +100,20 @@ install(FILES
     "${CMAKE_CURRENT_BINARY_DIR}/QuirewisePdfRasterConfigVersion.cmake"
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/QuirewisePdfRaster)
 
+
+option(QUIREWISE_PDF_RASTER_BUILD_TOOL "Build the pdfrasterdump golden tool" ON)
+
+if(QUIREWISE_PDF_RASTER_BUILD_TOOL)
+    add_executable(pdfrasterdump tools/pdfrasterdump.c)
+    target_compile_features(pdfrasterdump PRIVATE c_std_11)
+    target_link_libraries(pdfrasterdump PRIVATE Quirewise::PdfRaster)
+    if(MSVC)
+        target_compile_options(pdfrasterdump PRIVATE /W4)
+    else()
+        target_compile_options(pdfrasterdump PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+endif()
+
 if(BUILD_TESTING)
     add_executable(quirewise_pdf_raster_test tests/pdf_raster_test.c)
     target_compile_features(quirewise_pdf_raster_test PRIVATE c_std_11)
@@ -112,4 +126,17 @@ if(BUILD_TESTING)
     add_test(NAME quirewise_pdf_raster_test COMMAND quirewise_pdf_raster_test)
     set_tests_properties(quirewise_pdf_raster_test PROPERTIES
         ENVIRONMENT "QW_PDF_RASTER_DATA_DIR=${CMAKE_CURRENT_SOURCE_DIR}/tests/data/pdf")
+    if(TARGET pdfrasterdump)
+        find_package(Python3 COMPONENTS Interpreter QUIET)
+        if(Python3_Interpreter_FOUND)
+            add_test(NAME quirewise_pdf_raster_golden
+                COMMAND "${Python3_EXECUTABLE}"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/tests/pdf_raster_golden.py"
+                        "$<TARGET_FILE:pdfrasterdump>"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/pdf"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden")
+        else()
+            message(STATUS "Python3 not found; quirewise_pdf_raster_golden is skipped")
+        endif()
+    endif()
 endif()

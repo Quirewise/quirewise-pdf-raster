@@ -549,6 +549,9 @@ QwStatus qw_pdf_raster_page(const QwPdfViewDoc *doc, size_t index,
             case QW_PDF_RENDER_OP_SET_LINE_WIDTH:
                 ctx.line_width = op->data.line.width;
                 break;
+            case QW_PDF_RENDER_OP_SET_TRANSFORM:
+                /* Geometry already carries the CTM. */
+                break;
             case QW_PDF_RENDER_OP_SHADING_AXIAL:
                 qw_raster_axial(&ctx, op, &list);
                 break;

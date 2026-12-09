@@ -42,3 +42,12 @@ ctest --test-dir build --output-on-failure
 ```
 
 依赖：types → core → pdf → pdf-view → pdf-render → pdf-raster（严格 DAG）。
+
+## 像素 golden
+
+`pdfrasterdump` 输出稳定摘要（尺寸、非背景像素数、包围盒、平均色、skipped），
+`tests/pdf_raster_golden.py` 与 `tests/golden/*.txt` 对比；尺寸/skipped 精确，
+计数与颜色带小容差以兼容不同编译器。格式有意变更后用::
+
+    $env:QW_UPDATE_GOLDEN = "1"
+    python tests/pdf_raster_golden.py <pdfrasterdump> tests/data/pdf tests/golden
