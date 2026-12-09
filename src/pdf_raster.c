@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "quirewise/jp2/jp2.h"
 #include "quirewise/jpeg/jpeg.h"
 #include "quirewise/pdf_render/pdf_render.h"
 #include "quirewise/pdf_view/pdf_view.h"
@@ -287,6 +288,8 @@ static void qw_raster_image(RasterCtx *ctx, const QwPdfRenderOp *op,
     size_t sample_height;
     size_t components;
     uint8_t *decoded_pixels = NULL;
+    QwPageImage jp2_image;
+    int has_jp2 = 0;
     int decoded = 0;
     uint32_t index = op->data.image.image_index;
     double width;
@@ -331,6 +334,24 @@ static void qw_raster_image(RasterCtx *ctx, const QwPdfRenderOp *op,
         sample_height = jpeg_height;
         components = 3u;
         decoded = 1;
+    } else if (strcmp(entry->media_type, "image/jp2") == 0) {
+        memset(&jp2_image, 0, sizeof(jp2_image));
+        if (qwjp2_decode(entry->data, entry->size, &jp2_image) !=
+            QW_STATUS_OK) {
+            return;
+        }
+        if (jp2_image.kind == QW_PAGE_IMAGE_RGB24) {
+            components = 3u;
+        } else if (jp2_image.kind == QW_PAGE_IMAGE_GRAY8) {
+            components = 1u;
+        } else {
+            qwjp2_free(&jp2_image);
+            return;
+        }
+        samples = jp2_image.data;
+        sample_width = jp2_image.width;
+        sample_height = jp2_image.height;
+        has_jp2 = 1;
     } else if (strcmp(entry->media_type, "application/octet-stream") == 0) {
         if (entry->bits_per_component != 8 ||
             (components != 1u && components != 3u && components != 4u) ||
@@ -343,7 +364,8 @@ static void qw_raster_image(RasterCtx *ctx, const QwPdfRenderOp *op,
     width = op->data.image.width;
     height = op->data.image.height;
     if (width == 0.0 || height == 0.0) {
-        if (decoded) qwjpeg_free(decoded_pixels);
+        if (decoded == 1) qwjpeg_free(decoded_pixels);
+        if (has_jp2) qwjp2_free(&jp2_image);
         return;
     }
     ax = ctx->scale * op->ctm.a * width;
@@ -352,7 +374,8 @@ static void qw_raster_image(RasterCtx *ctx, const QwPdfRenderOp *op,
     by = -ctx->scale * op->ctm.d * height;
     det = ax * by - ay * bx;
     if (fabs(det) < 1e-9) {
-        if (decoded) qwjpeg_free(decoded_pixels);
+        if (decoded == 1) qwjpeg_free(decoded_pixels);
+        if (has_jp2) qwjp2_free(&jp2_image);
         return;
     }
     {
@@ -429,8 +452,11 @@ static void qw_raster_image(RasterCtx *ctx, const QwPdfRenderOp *op,
             }
         }
     }
-    if (decoded) {
+    if (decoded == 1) {
         qwjpeg_free(decoded_pixels);
+    }
+    if (has_jp2) {
+        qwjp2_free(&jp2_image);
     }
 }
 

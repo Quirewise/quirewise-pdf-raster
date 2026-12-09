@@ -304,6 +304,32 @@ static void test_mesh(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_jp2_image(void) {
+    QwPdfViewDoc *doc = open_fixture("image-jpx-decode.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    size_t i;
+    size_t colored = 0u;
+
+    CHECK(doc != NULL, "jp2 fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "jp2 page rasterizes");
+    CHECK(image.ops_skipped == 0u, "jp2 image op is applied");
+    for (i = 0u; i < (size_t)image.width * (size_t)image.height; ++i) {
+        const uint8_t *p = image.pixels + i * 4u;
+        if (p[0] != 255u || p[1] != 255u || p[2] != 255u) {
+            ++colored;
+        }
+    }
+    CHECK(colored > 100u, "jp2 pixels are drawn");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -314,6 +340,7 @@ int main(void) {
     test_locked();
     test_image();
     test_jpeg_image();
+    test_jp2_image();
     test_radial_shading();
     test_mesh();
     if (failures != 0) {

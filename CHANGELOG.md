@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 0.5.0 - 2026-12-09
+
+- JPEG 2000 images: image/jp2 payloads are decoded with quirewise-jp2
+  (RGB24 or GRAY8) and sampled like other images. Adds a JPX fixture, test
+  and golden (9 raster fixtures).
+
+
 ## 0.4.0 - 2026-12-09
 
 - Radial shadings (SHADING_RADIAL) are filled by solving the two-circle
