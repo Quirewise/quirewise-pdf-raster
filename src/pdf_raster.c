@@ -277,6 +277,137 @@ static void qw_raster_clip(RasterCtx *ctx, const QwPdfRenderOp *op, int rule) {
     free(mask);
 }
 
+
+static void qw_raster_image(RasterCtx *ctx, const QwPdfRenderOp *op,
+                            const QwPdfDisplayList *list) {
+    const QwPdfRenderImageEntry *entry;
+    uint32_t index = op->data.image.image_index;
+    double width;
+    double height;
+    double ax;
+    double ay;
+    double bx;
+    double by;
+    double det;
+    double min_x;
+    double max_x;
+    double min_y;
+    double max_y;
+    int left;
+    int right;
+    int top;
+    int bottom;
+    int x;
+    int y;
+
+    if (index >= list->image_count) {
+        return;
+    }
+    entry = &list->images[index];
+    if (entry->data == NULL || entry->media_type == NULL ||
+        strcmp(entry->media_type, "application/octet-stream") != 0 ||
+        entry->bits_per_component != 8 || entry->width == 0u ||
+        entry->height == 0u ||
+        (entry->color_components != 1 && entry->color_components != 3 &&
+         entry->color_components != 4)) {
+        return;
+    }
+    if (entry->size < (size_t)entry->width * entry->height *
+                           (size_t)entry->color_components) {
+        return;
+    }
+    width = op->data.image.width;
+    height = op->data.image.height;
+    if (width == 0.0 || height == 0.0) {
+        return;
+    }
+    ax = ctx->scale * op->ctm.a * width;
+    ay = -ctx->scale * op->ctm.b * width;
+    bx = ctx->scale * op->ctm.c * height;
+    by = -ctx->scale * op->ctm.d * height;
+    {
+        double ex = ctx->scale * (op->ctm.a * op->data.image.x +
+                                  op->ctm.c * op->data.image.y + op->ctm.e -
+                                  ctx->x0);
+        double ey = -ctx->scale * (op->ctm.b * op->data.image.x +
+                                   op->ctm.d * op->data.image.y + op->ctm.f -
+                                   ctx->y1);
+        det = ax * by - ay * bx;
+        if (fabs(det) < 1e-9) {
+            return;
+        }
+        min_x = ex;
+        max_x = ex;
+        min_y = ey;
+        max_y = ey;
+        {
+            double cx = ex + ax + bx;
+            double cy = ey + ay + by;
+            if (ax + ex < min_x) min_x = ax + ex;
+            if (ax + ex > max_x) max_x = ax + ex;
+            if (ay + ey < min_y) min_y = ay + ey;
+            if (ay + ey > max_y) max_y = ay + ey;
+            if (bx + ex < min_x) min_x = bx + ex;
+            if (bx + ex > max_x) max_x = bx + ex;
+            if (by + ey < min_y) min_y = by + ey;
+            if (by + ey > max_y) max_y = by + ey;
+            if (cx < min_x) min_x = cx;
+            if (cx > max_x) max_x = cx;
+            if (cy < min_y) min_y = cy;
+            if (cy > max_y) max_y = cy;
+        }
+        left = (int)floor(min_x);
+        right = (int)ceil(max_x);
+        top = (int)floor(min_y);
+        bottom = (int)ceil(max_y);
+        if (left < 0) left = 0;
+        if (top < 0) top = 0;
+        if (right > ctx->width) right = ctx->width;
+        if (bottom > ctx->height) bottom = ctx->height;
+        for (y = top; y < bottom; ++y) {
+            for (x = left; x < right; ++x) {
+                double dx = (double)x + 0.5 - ex;
+                double dy = (double)y + 0.5 - ey;
+                double s = (by * dx - bx * dy) / det;
+                double t = (-ay * dx + ax * dy) / det;
+                size_t column;
+                size_t row;
+                size_t offset;
+                const uint8_t *sample;
+                double rgb[3];
+                if (s < 0.0 || s >= 1.0 || t < 0.0 || t >= 1.0) {
+                    continue;
+                }
+                column = (size_t)(s * (double)entry->width);
+                row = (size_t)(t * (double)entry->height);
+                if (column >= entry->width) column = entry->width - 1u;
+                if (row >= entry->height) row = entry->height - 1u;
+                offset = (row * (size_t)entry->width + column) *
+                         (size_t)entry->color_components;
+                sample = entry->data + offset;
+                if (entry->color_components == 1) {
+                    rgb[0] = (double)sample[0] / 255.0;
+                    rgb[1] = rgb[0];
+                    rgb[2] = rgb[0];
+                } else if (entry->color_components == 3) {
+                    rgb[0] = (double)sample[0] / 255.0;
+                    rgb[1] = (double)sample[1] / 255.0;
+                    rgb[2] = (double)sample[2] / 255.0;
+                } else {
+                    double c = (double)sample[0] / 255.0;
+                    double m = (double)sample[1] / 255.0;
+                    double yy = (double)sample[2] / 255.0;
+                    double k = (double)sample[3] / 255.0;
+                    rgb[0] = (1.0 - c) * (1.0 - k);
+                    rgb[1] = (1.0 - m) * (1.0 - k);
+                    rgb[2] = (1.0 - yy) * (1.0 - k);
+                }
+                qw_raster_blend(ctx, x, y, rgb, 255);
+            }
+        }
+    }
+}
+
 static void qw_raster_axial(RasterCtx *ctx, const QwPdfRenderOp *op,
                             const QwPdfDisplayList *list) {
     const QwPdfRenderOp *s = op;
@@ -555,8 +686,10 @@ QwStatus qw_pdf_raster_page(const QwPdfViewDoc *doc, size_t index,
             case QW_PDF_RENDER_OP_SHADING_AXIAL:
                 qw_raster_axial(&ctx, op, &list);
                 break;
-            case QW_PDF_RENDER_OP_TEXT:
             case QW_PDF_RENDER_OP_IMAGE:
+                qw_raster_image(&ctx, op, &list);
+                break;
+            case QW_PDF_RENDER_OP_TEXT:
             case QW_PDF_RENDER_OP_STROKE:
             case QW_PDF_RENDER_OP_SHADING_RADIAL:
             case QW_PDF_RENDER_OP_MESH_GOURAUD:

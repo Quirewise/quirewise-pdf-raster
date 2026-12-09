@@ -200,6 +200,31 @@ static void test_locked(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_image(void) {
+    QwPdfViewDoc *doc = open_fixture("image-raw.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    const uint8_t *red;
+    const uint8_t *green;
+
+    CHECK(doc != NULL, "image fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "image page rasterizes");
+    CHECK(image.ops_skipped == 0u, "image op is applied");
+    red = pixel_at(&image, 2, 5);
+    green = pixel_at(&image, 7, 5);
+    CHECK(red[0] > 200 && red[1] < 80 && red[2] < 80,
+          "image left half is red");
+    CHECK(green[1] > 200 && green[0] < 80 && green[2] < 80,
+          "image right half is green");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -208,6 +233,7 @@ int main(void) {
     test_shading();
     test_budget_and_scale();
     test_locked();
+    test_image();
     if (failures != 0) {
         fprintf(stderr, "pdf_raster_test: %d failure(s)\n", failures);
         return 1;

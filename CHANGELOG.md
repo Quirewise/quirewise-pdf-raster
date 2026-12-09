@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 0.2.0 - 2026-12-09
+
+- Image drawing for raw samples: 8-bit gray/RGB/CMYK Image XObjects and
+  inline images are placed through the unit-square CTM with nearest sampling
+  and clip coverage. Encoded JPEG/JP2 payloads still count as skipped.
+
+
 ## 0.1.1 - 2026-12-09
 
 - Structural pixel golden: pdfrasterdump + pdf_raster_golden.py with tolerant
