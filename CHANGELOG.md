@@ -1,5 +1,13 @@
 ﻿# Changelog
 
+## 0.10.0 - 2026-12-09
+
+- TrueType text: TEXT ops now fill glyph outlines (quadratic curves
+  flattened, text and CTM matrices applied, cmap code->GID, hmtx
+  advances) in the text colour. CFF outlines remain skipped. Adds a
+  TrueType fixture, test and golden (14 raster fixtures).
+
+
 ## 0.9.0 - 2026-12-09
 
 - Blend modes are applied: Normal/Multiply/Screen/Overlay/Darken/Lighten/
