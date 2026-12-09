@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 0.3.0 - 2026-12-09
+
+- JPEG images: `image/jpeg` payloads are decoded with quirewise-jpeg and
+  sampled like raw images, so DCT images from real PDFs now render. Adds a
+  fixture, unit test and golden.
+
+
 ## 0.2.0 - 2026-12-09
 
 - Image drawing for raw samples: 8-bit gray/RGB/CMYK Image XObjects and

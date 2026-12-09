@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(QuirewisePdfRaster VERSION 0.2.0 LANGUAGES C)
+project(QuirewisePdfRaster VERSION 0.3.0 LANGUAGES C)
 
 # Quirewise PDF raster: RGBA8 consumer of the render display list (v1 subset).
 
@@ -27,6 +27,13 @@ if(NOT TARGET Quirewise::Core)
         add_subdirectory("${QUIREWISE_CORE_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/quirewise-core")
     else()
         find_package(QuirewiseCore CONFIG REQUIRED)
+    endif()
+endif()
+if(NOT TARGET Quirewise::Jpeg)
+    if(QUIREWISE_JPEG_SOURCE_DIR)
+        add_subdirectory("${QUIREWISE_JPEG_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/quirewise-jpeg")
+    else()
+        find_package(QuirewiseJpeg CONFIG REQUIRED)
     endif()
 endif()
 if(NOT TARGET Quirewise::Pdf)
@@ -61,8 +68,8 @@ set_target_properties(quirewise_pdf_raster PROPERTIES
     C_STANDARD 11
     C_STANDARD_REQUIRED ON)
 target_link_libraries(quirewise_pdf_raster
-    PUBLIC Quirewise::Types Quirewise::Core Quirewise::Pdf Quirewise::PdfView
-           Quirewise::PdfRender)
+    PUBLIC Quirewise::Types Quirewise::Core Quirewise::Jpeg Quirewise::Pdf
+           Quirewise::PdfView Quirewise::PdfRender)
 target_compile_features(quirewise_pdf_raster PUBLIC c_std_11)
 target_include_directories(quirewise_pdf_raster
     PUBLIC
