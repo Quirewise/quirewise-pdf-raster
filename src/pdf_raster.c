@@ -540,6 +540,72 @@ static void qw_raster_axial(RasterCtx *ctx, const QwPdfRenderOp *op,
 }
 
 
+
+static void qw_raster_stroke(RasterCtx *ctx, const QwPdfRenderOp *op) {
+    double scale_x;
+    double half_width;
+    double min_x, max_x, min_y, max_y;
+    size_t i;
+
+    if (ctx->path_count < 2u) {
+        return;
+    }
+    scale_x = sqrt(fabs(op->ctm.a * op->ctm.d - op->ctm.b * op->ctm.c));
+    half_width = 0.5 * ctx->line_width * ctx->scale * scale_x;
+    if (half_width < 0.5) {
+        half_width = 0.5;
+    }
+    for (i = 0u; i + 1u < ctx->path_count; ++i) {
+        double ax, ay, bx, by;
+        double dx, dy;
+        double length2;
+        int left, right, top, bottom;
+        int x, y;
+
+        qw_raster_point(ctx, &op->ctm, ctx->path[i].x, ctx->path[i].y, &ax,
+                        &ay);
+        qw_raster_point(ctx, &op->ctm, ctx->path[i + 1u].x,
+                        ctx->path[i + 1u].y, &bx, &by);
+        dx = bx - ax;
+        dy = by - ay;
+        length2 = dx * dx + dy * dy;
+        min_x = fmin(ax, bx) - half_width - 1.0;
+        max_x = fmax(ax, bx) + half_width + 1.0;
+        min_y = fmin(ay, by) - half_width - 1.0;
+        max_y = fmax(ay, by) + half_width + 1.0;
+        left = (int)floor(min_x);
+        right = (int)ceil(max_x);
+        top = (int)floor(min_y);
+        bottom = (int)ceil(max_y);
+        if (left < 0) left = 0;
+        if (top < 0) top = 0;
+        if (right > ctx->width) right = ctx->width;
+        if (bottom > ctx->height) bottom = ctx->height;
+        for (y = top; y < bottom; ++y) {
+            for (x = left; x < right; ++x) {
+                double px = x + 0.5;
+                double py = y + 0.5;
+                double t = 0.0;
+                double cx;
+                double cy;
+                double distance;
+                if (length2 > 0.0) {
+                    t = ((px - ax) * dx + (py - ay) * dy) / length2;
+                    if (t < 0.0) t = 0.0;
+                    if (t > 1.0) t = 1.0;
+                }
+                cx = ax + t * dx;
+                cy = ay + t * dy;
+                distance = sqrt((px - cx) * (px - cx) +
+                                (py - cy) * (py - cy));
+                if (distance <= half_width) {
+                    qw_raster_blend(ctx, x, y, ctx->stroke, 255);
+                }
+            }
+        }
+    }
+}
+
 static void qw_raster_radial(RasterCtx *ctx, const QwPdfRenderOp *op,
                              const QwPdfDisplayList *list) {
     double cx0, cy0, cx1, cy1;
@@ -932,7 +998,9 @@ QwStatus qw_pdf_raster_page(const QwPdfViewDoc *doc, size_t index,
                 break;
             case QW_PDF_RENDER_OP_TEXT:
             case QW_PDF_RENDER_OP_STROKE:
-                ++ctx.skipped;
+                qw_raster_stroke(&ctx, op);
+                qw_raster_reset_path(&ctx);
+                break;
                 break;
             default:
                 ++ctx.skipped;

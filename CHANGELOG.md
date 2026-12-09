@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 0.6.0 - 2026-12-09
+
+- Strokes: STROKE draws every path segment with the current line width
+  (distance field, round caps/joins via segment endpoints) and stroke colour.
+  Adds a stroke fixture, test and golden (10 raster fixtures).
+
+
 ## 0.5.0 - 2026-12-09
 
 - JPEG 2000 images: image/jp2 payloads are decoded with quirewise-jp2

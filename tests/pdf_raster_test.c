@@ -330,6 +330,29 @@ static void test_jp2_image(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_stroke(void) {
+    QwPdfViewDoc *doc = open_fixture("stroke-line.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    const uint8_t *on_line;
+    const uint8_t *above;
+
+    CHECK(doc != NULL, "stroke fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "stroke page rasterizes");
+    CHECK(image.ops_skipped == 0u, "stroke op is applied");
+    on_line = pixel_at(&image, 8, 4);
+    above = pixel_at(&image, 8, 1);
+    CHECK(on_line[2] > 200 && on_line[0] < 80, "stroke line is blue");
+    CHECK(is_white(above), "above the line stays blank");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -341,6 +364,7 @@ int main(void) {
     test_image();
     test_jpeg_image();
     test_jp2_image();
+    test_stroke();
     test_radial_shading();
     test_mesh();
     if (failures != 0) {
