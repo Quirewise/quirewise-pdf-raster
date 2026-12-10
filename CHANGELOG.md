@@ -1,5 +1,13 @@
 ﻿# Changelog
 
+## 0.36.0 - 2026-12-10
+
+- Rotated pages: extents follow the rotated page and the viewport is
+  rotated with it. Tests check a 90 degree page moves its top-left square
+  to the top-right, and annotations with /Matrix keep their placement on
+  rotated pages (41 raster fixtures).
+
+
 ## 0.35.0 - 2026-12-10
 
 - R13 annotation subtype coverage: adds Text, FreeText (embedded font),

@@ -1900,21 +1900,56 @@ QwStatus qw_pdf_raster_page(const QwPdfViewDoc *doc, size_t index,
         return status;
     }
     {
-        double page_x0 = info.crop_box.x0;
-        double page_y1 = info.crop_box.y1;
-        double width = info.width > 0.0 ? info.width : info.media_box.x1 -
-                                                       info.media_box.x0;
-        double height = info.height > 0.0 ? info.height : info.media_box.y1 -
-                                                         info.media_box.y0;
+        double rect_x0 = info.crop_box.x0;
+        double rect_y0 = info.crop_box.y0;
+        double rect_x1 = info.crop_box.x1;
+        double rect_y1 = info.crop_box.y1;
+        double page_x0;
+        double page_y1;
+        double width;
+        double height;
         int device_width;
         int device_height;
         int truncated = 0;
+        int rotation = info.rotation;
 
         if (options->has_viewport) {
-            page_x0 = options->viewport_x0;
-            page_y1 = options->viewport_y1;
-            width = options->viewport_x1 - options->viewport_x0;
-            height = options->viewport_y1 - options->viewport_y0;
+            rect_x0 = options->viewport_x0;
+            rect_y0 = options->viewport_y0;
+            rect_x1 = options->viewport_x1;
+            rect_y1 = options->viewport_y1;
+        }
+        {
+            double cx[4];
+            double cy[4];
+            double rx0 = 0.0, rx1 = 0.0, ry0 = 0.0, ry1 = 0.0;
+            int k;
+            cx[0] = rect_x0; cy[0] = rect_y0;
+            cx[1] = rect_x1; cy[1] = rect_y0;
+            cx[2] = rect_x0; cy[2] = rect_y1;
+            cx[3] = rect_x1; cy[3] = rect_y1;
+            for (k = 0; k < 4; ++k) {
+                double rx = cx[k];
+                double ry = cy[k];
+                if (rotation == 90) {
+                    rx = cy[k] - info.crop_box.y0;
+                    ry = info.crop_box.x1 - cx[k];
+                } else if (rotation == 180) {
+                    rx = info.crop_box.x1 - cx[k];
+                    ry = info.crop_box.y1 - cy[k];
+                } else if (rotation == 270) {
+                    rx = info.crop_box.y1 - cy[k];
+                    ry = cx[k] - info.crop_box.x0;
+                }
+                if (k == 0 || rx < rx0) rx0 = rx;
+                if (k == 0 || rx > rx1) rx1 = rx;
+                if (k == 0 || ry < ry0) ry0 = ry;
+                if (k == 0 || ry > ry1) ry1 = ry;
+            }
+            page_x0 = rx0;
+            page_y1 = ry1;
+            width = rx1 - rx0;
+            height = ry1 - ry0;
         }
         if (width <= 0.0 || height <= 0.0) {
             return QW_STATUS_ERR_INVALID_ARGUMENT;

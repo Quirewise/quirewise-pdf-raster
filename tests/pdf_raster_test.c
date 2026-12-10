@@ -1157,6 +1157,64 @@ static void test_annotation_types(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_page_rotation(void) {
+    QwPdfViewPageInfo info;
+    QwPdfViewDoc *doc = open_fixture("rotate-content.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    const uint8_t *top_right;
+    const uint8_t *top_left;
+
+    CHECK(doc != NULL, "rotate fixture opens");
+    if (doc == NULL) return;
+    memset(&info, 0, sizeof(info));
+    CHECK(qw_pdf_view_page_info(doc, 0u, &info) == QW_STATUS_OK,
+          "rotate page info");
+    CHECK(info.rotation == 90 && info.width == 60.0 && info.height == 100.0,
+          "rotation swaps the extent");
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "rotate page rasterizes");
+    CHECK(image.width == 60 && image.height == 100, "rotated dimensions");
+    top_right = pixel_at(&image, 50, 10);
+    top_left = pixel_at(&image, 10, 10);
+    CHECK(top_right[0] < 60, "content rotated clockwise");
+    CHECK(is_white(top_left), "source top-left is now empty");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
+static void test_annotated_rotation(void) {
+    QwPdfViewDoc *plain_doc = open_fixture("annot-rotate0.pdf");
+    QwPdfViewDoc *rot_doc = open_fixture("annot-rotate90.pdf");
+    QwPdfRasterImage plain;
+    QwPdfRasterImage rotated;
+    QwPdfRasterOptions options;
+
+    CHECK(plain_doc != NULL && rot_doc != NULL, "annotated rotate fixtures open");
+    if (plain_doc == NULL || rot_doc == NULL) return;
+    memset(&plain, 0, sizeof(plain));
+    memset(&rotated, 0, sizeof(rotated));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(plain_doc, 0u, &options, &plain) == QW_STATUS_OK,
+          "plain annotation page");
+    CHECK(qw_pdf_raster_page(rot_doc, 0u, &options, &rotated) == QW_STATUS_OK,
+          "rotated annotation page");
+    CHECK(plain.width == 100 && plain.height == 60, "plain extents");
+    CHECK(rotated.width == 60 && rotated.height == 100, "rotated extents");
+    CHECK(pixel_at(&plain, 16, 35)[0] < 200,
+          "appearance matrix shifts the fill");
+    CHECK(is_white(pixel_at(&plain, 11, 35)), "matrix shift leaves the edge blank");
+    CHECK(pixel_at(&rotated, 15, 25)[0] < 200,
+          "rotated annotation keeps its fill");
+    qw_pdf_raster_image_free(&plain);
+    qw_pdf_raster_image_free(&rotated);
+    qw_pdf_view_close(plain_doc);
+    qw_pdf_view_close(rot_doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -1189,6 +1247,8 @@ int main(void) {
     test_thumbnail();
     test_combo_scene();
     test_annotation_types();
+    test_page_rotation();
+    test_annotated_rotation();
     test_repeated_text();
     test_text_differences();
     test_cff_text();
