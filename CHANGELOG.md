@@ -1,5 +1,13 @@
 ﻿# Changelog
 
+## 0.28.0 - 2026-12-10
+
+- Adds an /ICCBased RGB fixture with a generated matrix/TRC profile: a
+  linear (gamma 1.0) sRGB-primaries profile converts (128,64,32) to
+  (188,137,99); test asserts the converted channels. Adds a form-image
+  fixture confirming scope images already resolve (31 raster fixtures).
+
+
 ## 0.27.0 - 2026-12-10
 
 - Soft-mask scope coverage: adds a form-softmask fixture whose form applies

@@ -847,6 +847,48 @@ static void test_form_soft_mask(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_icc_image(void) {
+    QwPdfViewDoc *doc = open_fixture("image-icc.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    const uint8_t *top_left;
+
+    CHECK(doc != NULL, "icc fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "icc page rasterizes");
+    top_left = pixel_at(&image, 15, 45);
+    CHECK(top_left[0] > 175 && top_left[0] < 200, "icc red channel converted");
+    CHECK(top_left[1] > 125 && top_left[1] < 150, "icc green channel converted");
+    CHECK(top_left[2] > 85 && top_left[2] < 115, "icc blue channel converted");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
+
+static void test_form_image(void) {
+    QwPdfViewDoc *doc = open_fixture("form-image.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    const uint8_t *inside;
+
+    CHECK(doc != NULL, "form image fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "form image page rasterizes");
+    CHECK(image.ops_skipped == 0u, "form image op is applied");
+    inside = pixel_at(&image, 30, 35);
+    CHECK(inside[0] != 255 || inside[1] != 255 || inside[2] != 255,
+          "form-scope image is drawn");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -869,6 +911,8 @@ int main(void) {
     test_annotation_appearance();
     test_text_render_modes();
     test_form_soft_mask();
+    test_form_image();
+    test_icc_image();
     test_type3_text();
     test_repeated_text();
     test_text_differences();
