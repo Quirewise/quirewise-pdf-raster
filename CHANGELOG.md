@@ -1,5 +1,13 @@
 ﻿# Changelog
 
+## 0.32.0 - 2026-12-10
+
+- JP2 alpha: RGBA32 JPX images sample their alpha byte into coverage, so
+  translucent JPEG 2000 images composite over the backdrop. Adds an
+  image-jpx-alpha fixture (opaque red, half-alpha red, opaque black,
+  half-alpha black quadrants; 36 raster fixtures).
+
+
 ## 0.31.0 - 2026-12-10
 
 - Type3 invisible-mode coverage: adds a Tr 3 Type3 fixture whose glyph is

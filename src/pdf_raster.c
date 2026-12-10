@@ -894,6 +894,7 @@ static void qw_raster_image(RasterCtx *ctx, const QwPdfRenderOp *op,
     uint8_t *decoded_pixels = NULL;
     QwPageImage jp2_image;
     int has_jp2 = 0;
+    int rgba_samples = 0;
     int decoded = 0;
     uint32_t index = op->data.image.image_index;
     double width;
@@ -944,7 +945,10 @@ static void qw_raster_image(RasterCtx *ctx, const QwPdfRenderOp *op,
             QW_STATUS_OK) {
             return;
         }
-        if (jp2_image.kind == QW_PAGE_IMAGE_RGB24) {
+        if (jp2_image.kind == QW_PAGE_IMAGE_RGBA32) {
+            components = 4u;
+            rgba_samples = 1;
+        } else if (jp2_image.kind == QW_PAGE_IMAGE_RGB24) {
             components = 3u;
         } else if (jp2_image.kind == QW_PAGE_IMAGE_GRAY8) {
             components = 1u;
@@ -1039,7 +1043,7 @@ static void qw_raster_image(RasterCtx *ctx, const QwPdfRenderOp *op,
                     rgb[0] = (double)sample[0] / 255.0;
                     rgb[1] = rgb[0];
                     rgb[2] = rgb[0];
-                } else if (components == 3u) {
+                } else if (components == 3u || rgba_samples) {
                     rgb[0] = (double)sample[0] / 255.0;
                     rgb[1] = (double)sample[1] / 255.0;
                     rgb[2] = (double)sample[2] / 255.0;
@@ -1054,6 +1058,9 @@ static void qw_raster_image(RasterCtx *ctx, const QwPdfRenderOp *op,
                 }
                 {
                     int coverage = (int)(255.0 * ctx->fill_alpha);
+                    if (rgba_samples) {
+                        coverage = coverage * (int)sample[3] / 255;
+                    }
                     if (entry->mask != NULL && entry->mask_width > 0u &&
                         entry->mask_height > 0u) {
                         size_t mask_column = (size_t)(

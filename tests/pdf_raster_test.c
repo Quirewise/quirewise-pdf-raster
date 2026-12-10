@@ -973,6 +973,36 @@ static void test_type3_invisible(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_jpx_alpha(void) {
+    QwPdfViewDoc *doc = open_fixture("image-jpx-alpha.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    const uint8_t *tl;
+    const uint8_t *tr;
+    const uint8_t *bl;
+    const uint8_t *br;
+
+    CHECK(doc != NULL, "jpx alpha fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "jpx alpha page rasterizes");
+    tl = pixel_at(&image, 20, 30);
+    tr = pixel_at(&image, 65, 30);
+    bl = pixel_at(&image, 20, 85);
+    br = pixel_at(&image, 65, 85);
+    CHECK(tl[0] > 200 && tl[1] > 150 && tl[1] < 230,
+          "half alpha red is blended");
+    CHECK(tr[0] > 150 && tr[0] < 230 && tr[1] == tr[0],
+          "half alpha black is grey");
+    CHECK(bl[0] > 200 && bl[1] < 60, "opaque red pixel");
+    CHECK(br[0] < 60 && br[1] < 60, "opaque black pixel");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -1001,6 +1031,7 @@ int main(void) {
     test_icc_image();
     test_type3_text();
     test_type3_invisible();
+    test_jpx_alpha();
     test_repeated_text();
     test_text_differences();
     test_cff_text();
