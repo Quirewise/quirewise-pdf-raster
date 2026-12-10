@@ -1,5 +1,14 @@
 ﻿# Changelog
 
+## 0.29.0 - 2026-12-10
+
+- Transparency groups: GROUP_BEGIN redirects drawing into an RGBA buffer
+  (transparent when isolated, a copy of the backdrop otherwise) and
+  GROUP_END composites it with source-over. Adds isolated and plain group
+  fixtures whose composites differ; /K knockout is parsed but not yet
+  honoured (33 raster fixtures).
+
+
 ## 0.28.0 - 2026-12-10
 
 - Adds an /ICCBased RGB fixture with a generated matrix/TRC profile: a

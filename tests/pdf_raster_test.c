@@ -762,7 +762,6 @@ static void test_annotation_appearance(void) {
     QwPdfRasterImage image;
     QwPdfRasterOptions options;
     const uint8_t *border;
-    const uint8_t *text;
 
     CHECK(doc != NULL, "annotation fixture opens");
     if (doc == NULL) return;
@@ -889,6 +888,38 @@ static void test_form_image(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_transparency_group(void) {
+    QwPdfViewDoc *iso_doc = open_fixture("form-group-iso.pdf");
+    QwPdfViewDoc *plain_doc = open_fixture("form-group-plain.pdf");
+    QwPdfRasterImage iso;
+    QwPdfRasterImage plain;
+    QwPdfRasterOptions options;
+    const uint8_t *iso_pixel;
+    const uint8_t *plain_pixel;
+
+    CHECK(iso_doc != NULL && plain_doc != NULL, "group fixtures open");
+    if (iso_doc == NULL || plain_doc == NULL) return;
+    memset(&iso, 0, sizeof(iso));
+    memset(&plain, 0, sizeof(plain));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(iso_doc, 0u, &options, &iso) == QW_STATUS_OK,
+          "isolated group page rasterizes");
+    CHECK(qw_pdf_raster_page(plain_doc, 0u, &options, &plain) == QW_STATUS_OK,
+          "plain group page rasterizes");
+    iso_pixel = pixel_at(&iso, 50, 30);
+    plain_pixel = pixel_at(&plain, 50, 30);
+    CHECK(iso_pixel[0] != plain_pixel[0] || iso_pixel[1] != plain_pixel[1] ||
+              iso_pixel[2] != plain_pixel[2],
+          "isolation changes the composite");
+    CHECK(iso_pixel[2] > 100 && plain_pixel[2] > 100,
+          "group content stays on the page");
+    qw_pdf_raster_image_free(&iso);
+    qw_pdf_raster_image_free(&plain);
+    qw_pdf_view_close(iso_doc);
+    qw_pdf_view_close(plain_doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -912,6 +943,7 @@ int main(void) {
     test_text_render_modes();
     test_form_soft_mask();
     test_form_image();
+    test_transparency_group();
     test_icc_image();
     test_type3_text();
     test_repeated_text();

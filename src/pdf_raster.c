@@ -63,6 +63,9 @@ typedef struct RasterCtx {
     uint8_t *glyph_mask;
     size_t glyph_mask_size;
     uint8_t *text_clip;
+    uint8_t *group_parent[8];
+    uint8_t *group_buffers[8];
+    size_t group_depth;
 } RasterCtx;
 
 
@@ -1465,6 +1468,61 @@ QwStatus qw_pdf_raster_options_init(QwPdfRasterOptions *options) {
     return QW_STATUS_OK;
 }
 
+static void qw_raster_group_begin(RasterCtx *ctx, const QwPdfRenderOp *op) {
+    size_t bytes = (size_t)ctx->width * (size_t)ctx->height * 4u;
+    uint8_t *buffer;
+    if (ctx->group_depth >= 8u || bytes == 0u) {
+        return;
+    }
+    if (op->data.group.isolated) {
+        buffer = (uint8_t *)calloc(bytes, 1u);
+    } else {
+        buffer = (uint8_t *)malloc(bytes);
+        if (buffer != NULL) {
+            memcpy(buffer, ctx->pixels, bytes);
+        }
+    }
+    if (buffer == NULL) {
+        return;
+    }
+    ctx->group_parent[ctx->group_depth] = ctx->pixels;
+    ctx->group_buffers[ctx->group_depth] = buffer;
+    ++ctx->group_depth;
+    ctx->pixels = buffer;
+}
+
+static void qw_raster_group_end(RasterCtx *ctx) {
+    uint8_t *buffer;
+    uint8_t *parent;
+    size_t i;
+    size_t count;
+    if (ctx->group_depth == 0u) {
+        return;
+    }
+    --ctx->group_depth;
+    buffer = ctx->group_buffers[ctx->group_depth];
+    parent = ctx->group_parent[ctx->group_depth];
+    count = (size_t)ctx->width * (size_t)ctx->height;
+    for (i = 0u; i < count; ++i) {
+        uint8_t *src = buffer + i * 4u;
+        uint8_t *dst = parent + i * 4u;
+        int a = src[3];
+        int inv;
+        if (a == 0) {
+            continue;
+        }
+        inv = 255 - a;
+        dst[0] = (uint8_t)((src[0] * a + dst[0] * inv) / 255);
+        dst[1] = (uint8_t)((src[1] * a + dst[1] * inv) / 255);
+        dst[2] = (uint8_t)((src[2] * a + dst[2] * inv) / 255);
+        dst[3] = (uint8_t)(a + dst[3] * inv / 255);
+    }
+    free(buffer);
+    ctx->group_buffers[ctx->group_depth] = NULL;
+    ctx->group_parent[ctx->group_depth] = NULL;
+    ctx->pixels = parent;
+}
+
 static QwStatus qw_raster_exec(RasterCtx *ctx, const QwPdfDisplayList *list,
                                size_t begin, size_t end) {
     QwStatus status = QW_STATUS_OK;
@@ -1559,6 +1617,12 @@ for (i = begin; i < end; ++i) {
                 break;
             case QW_PDF_RENDER_OP_SET_BLEND_MODE:
                 ctx->blend_mode = op->data.blend.mode;
+                break;
+            case QW_PDF_RENDER_OP_GROUP_BEGIN:
+                qw_raster_group_begin(ctx, op);
+                break;
+            case QW_PDF_RENDER_OP_GROUP_END:
+                qw_raster_group_end(ctx);
                 break;
             case QW_PDF_RENDER_OP_SOFT_MASK_BEGIN: {
                 size_t mask_end = i + 1u;
