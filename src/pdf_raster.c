@@ -19,6 +19,11 @@ typedef struct RasterPoint {
     double y;
 } RasterPoint;
 
+typedef struct RasterMask {
+    uint8_t *bytes;
+    int references;
+} RasterMask;
+
 typedef struct RasterState {
     double fill[3];
     uint8_t *clip;
@@ -26,6 +31,7 @@ typedef struct RasterState {
     double fill_alpha;
     double stroke_alpha;
     int blend_mode;
+    RasterMask *mask;
 } RasterState;
 
 typedef struct RasterCtx {
@@ -53,8 +59,18 @@ typedef struct RasterCtx {
     size_t skipped;
     const QwPdfViewDoc *doc;
     size_t page_index;
-    uint8_t *mask;
+    RasterMask *mask;
 } RasterCtx;
+
+
+static void qw_raster_mask_release(RasterCtx *ctx) {
+    if (ctx->mask == NULL) return;
+    if (--ctx->mask->references <= 0) {
+        free(ctx->mask->bytes);
+        free(ctx->mask);
+    }
+    ctx->mask = NULL;
+}
 
 static uint8_t qw_raster_channel(double value) {
     double scaled = value * 255.0 + 0.5;
@@ -260,8 +276,8 @@ static void qw_raster_blend(RasterCtx *ctx, int x, int y, const double rgb[3],
         return;
     }
     offset = (size_t)y * (size_t)ctx->width + (size_t)x;
-    if (ctx->mask != NULL) {
-        coverage = coverage * (int)ctx->mask[offset] / 255;
+    if (ctx->mask != NULL && ctx->mask->bytes != NULL) {
+        coverage = coverage * (int)ctx->mask->bytes[offset] / 255;
         if (coverage <= 0) {
             return;
         }
@@ -277,6 +293,7 @@ static void qw_raster_blend(RasterCtx *ctx, int x, int y, const double rgb[3],
     }
     alpha = coverage;
     pixel = ctx->pixels + offset * 4u;
+    pixel[3] = (uint8_t)(alpha + pixel[3] * (255 - alpha) / 255);
     if (ctx->blend_mode != QW_PDF_BLEND_NORMAL &&
         ctx->blend_mode != QW_PDF_BLEND_UNKNOWN) {
         double backdrop[3];
@@ -296,7 +313,6 @@ static void qw_raster_blend(RasterCtx *ctx, int x, int y, const double rgb[3],
                            255.0;
             pixel[c] = qw_raster_channel(value);
         }
-        pixel[3] = 255u;
         return;
     }
     pixel[0] = (uint8_t)((qw_raster_channel(rgb[0]) * alpha +
@@ -308,7 +324,6 @@ static void qw_raster_blend(RasterCtx *ctx, int x, int y, const double rgb[3],
     pixel[2] = (uint8_t)((qw_raster_channel(rgb[2]) * alpha +
                           pixel[2] * (255 - alpha)) /
                          255);
-    pixel[3] = 255u;
 }
 
 static int qw_raster_push(RasterCtx *ctx, double x, double y) {
@@ -1528,6 +1543,10 @@ static void qw_raster_save(RasterCtx *ctx) {
     state->fill_alpha = ctx->fill_alpha;
     state->stroke_alpha = ctx->stroke_alpha;
     state->blend_mode = ctx->blend_mode;
+    state->mask = ctx->mask;
+    if (state->mask != NULL) {
+        ++state->mask->references;
+    }
     state->clip = NULL;
     state->has_clip = ctx->clip != NULL;
     if (ctx->clip != NULL) {
@@ -1550,6 +1569,8 @@ static void qw_raster_restore(RasterCtx *ctx) {
     ctx->fill_alpha = state->fill_alpha;
     ctx->stroke_alpha = state->stroke_alpha;
     ctx->blend_mode = state->blend_mode;
+    qw_raster_mask_release(ctx);
+    ctx->mask = state->mask;
     free(ctx->clip);
     ctx->clip = state->clip;
     if (!state->has_clip) {
@@ -1693,7 +1714,9 @@ for (i = begin; i < end; ++i) {
                     size_t p;
                     for (p = 0u; p < (size_t)ctx->width * (size_t)ctx->height;
                          ++p) {
-                        mask_ctx.pixels[p * 4u + 3u] = 255u;
+                        mask_ctx.pixels[p * 4u] = 255u;
+                        mask_ctx.pixels[p * 4u + 1u] = 255u;
+                        mask_ctx.pixels[p * 4u + 2u] = 255u;
                     }
                     qw_raster_exec(&mask_ctx, list, i + 1u, mask_end);
                     mask_bytes = (uint8_t *)malloc(
@@ -1714,8 +1737,18 @@ for (i = begin; i < end; ++i) {
                                 mask_bytes[m] = px[3];
                             }
                         }
-                        free(ctx->mask);
-                        ctx->mask = mask_bytes;
+                        {
+                            RasterMask *mask = (RasterMask *)calloc(
+                                1u, sizeof(RasterMask));
+                            if (mask != NULL) {
+                                mask->bytes = mask_bytes;
+                                mask->references = 1;
+                                qw_raster_mask_release(ctx);
+                                ctx->mask = mask;
+                            } else {
+                                free(mask_bytes);
+                            }
+                        }
                     }
                 }
                 free(mask_ctx.pixels);
@@ -1856,7 +1889,7 @@ QwStatus qw_pdf_raster_page(const QwPdfViewDoc *doc, size_t index,
             free(ctx.pixels);
             free(ctx.path);
             free(ctx.clip);
-            free(ctx.mask);
+            qw_raster_mask_release(&ctx);
         free(ctx.mask);
             return status;
         }
@@ -1866,7 +1899,7 @@ QwStatus qw_pdf_raster_page(const QwPdfViewDoc *doc, size_t index,
             free(ctx.pixels);
             free(ctx.path);
             free(ctx.clip);
-            free(ctx.mask);
+            qw_raster_mask_release(&ctx);
         free(ctx.mask);
             return status;
         }
@@ -1880,7 +1913,7 @@ QwStatus qw_pdf_raster_page(const QwPdfViewDoc *doc, size_t index,
         out_image->truncated = truncated;
         free(ctx.path);
         free(ctx.clip);
-        free(ctx.mask);
+        qw_raster_mask_release(&ctx);
         return QW_STATUS_OK;
     }
 }

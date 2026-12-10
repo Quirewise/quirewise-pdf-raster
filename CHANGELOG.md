@@ -1,5 +1,14 @@
 ﻿# Changelog
 
+## 0.15.0 - 2026-12-10
+
+- Soft masks now participate in the graphics state: q/Q keeps a
+  reference-counted mask and restores it, so painting after Q is no
+  longer masked. Blend coverage also accumulates into the alpha channel,
+  which Alpha masks read. The soft-mask fixture exercises the Q restore;
+  goldens updated.
+
+
 ## 0.14.0 - 2026-12-10
 
 - Soft masks: mask op ranges render into a separate luminance/alpha

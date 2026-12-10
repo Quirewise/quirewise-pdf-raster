@@ -530,10 +530,14 @@ static void test_soft_mask(void) {
     CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
           "soft mask page rasterizes");
     CHECK(image.ops_skipped == 0u, "soft mask ops are applied");
-    p = pixel_at(&image, 10, 10);
+    p = pixel_at(&image, 10, 15);
     CHECK(p[0] > 230, "mask keeps red");
     CHECK(p[1] > 100 && p[1] < 160, "half-luminance mask halves the fill");
     CHECK(p[2] > 100 && p[2] < 160, "green channel is halved too");
+    p = pixel_at(&image, 10, 5);
+    CHECK(p[0] < 40 && p[1] < 40 && p[2] > 230,
+          "mask is restored by Q");
+    CHECK(p[3] == 255, "page stays opaque");
     qw_pdf_raster_image_free(&image);
     qw_pdf_view_close(doc);
 }
