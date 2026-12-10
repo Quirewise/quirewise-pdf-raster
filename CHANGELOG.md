@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 0.12.0 - 2026-12-10
+
+- Text advances now come from the PDF font widths through
+  qw_pdf_view_font_advance() (simple /Widths and Type0 /W//DW), with
+  hmtx as the fallback for TrueType and 0.5 em for CFF. Goldens updated.
+
+
 ## 0.11.0 - 2026-12-09
 
 - CFF text: when the page font is CFF, TEXT maps ASCII codes to glyph

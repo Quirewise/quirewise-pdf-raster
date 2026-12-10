@@ -655,8 +655,8 @@ static int qw_raster_cff_name(uint32_t codepoint, char *out, size_t cap) {
 static void qw_raster_text_cff(RasterCtx *ctx, const QwPdfRenderOp *op,
                                const QwPdfDisplayList *list,
                                const QwPdfViewFontProgram *program,
-                               const uint8_t *text, size_t length,
-                               const double rgb[3]) {
+                               const char *font_name, const uint8_t *text,
+                               size_t length, const double rgb[3]) {
     double matrix_a = 0.001;
     double matrix_d = 0.001;
     double origin_x = 0.0;
@@ -729,7 +729,14 @@ static void qw_raster_text_cff(RasterCtx *ctx, const QwPdfRenderOp *op,
         }
         qw_raster_reset_path(ctx);
         qw_pdf_cff_glyph_free(&glyph);
-        origin_x += 0.5 * op->data.text.size;
+        {
+            uint16_t advance = 0u;
+            if (qw_pdf_view_font_advance(ctx->doc, ctx->page_index, font_name,
+                                         codepoint, &advance) != QW_STATUS_OK) {
+                advance = 500u;
+            }
+            origin_x += (double)advance / 1000.0 * op->data.text.size;
+        }
     }
     free(mask);
 }
@@ -789,7 +796,8 @@ static void qw_raster_text(RasterCtx *ctx, const QwPdfRenderOp *op,
         rgb[2] = (double)(color & 0xFFu) / 255.0;
     }
     if (program.is_cff) {
-        qw_raster_text_cff(ctx, op, list, &program, text, length, rgb);
+        qw_raster_text_cff(ctx, op, list, &program, font_name, text,
+                           length, rgb);
         return;
     }
     mask = (uint8_t *)calloc((size_t)ctx->width * (size_t)ctx->height, 1u);
@@ -840,8 +848,12 @@ static void qw_raster_text(RasterCtx *ctx, const QwPdfRenderOp *op,
         }
         qw_raster_reset_path(ctx);
         {
-            uint16_t advance = qw_pdf_glyph_advance_1000(
-                program.data, program.size, gid);
+            uint16_t advance = 0u;
+            if (qw_pdf_view_font_advance(ctx->doc, ctx->page_index, font_name,
+                                         codepoint, &advance) != QW_STATUS_OK) {
+                advance = qw_pdf_glyph_advance_1000(program.data,
+                                                    program.size, gid);
+            }
             origin_x += (double)advance / 1000.0 * op->data.text.size;
         }
         qw_pdf_glyph_outline_free(&outline);
