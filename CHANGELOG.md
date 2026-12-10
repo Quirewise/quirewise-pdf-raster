@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 0.13.0 - 2026-12-10
+
+- Type0/Identity-H text: raw two-byte codes map through CIDToGIDMap to
+  TrueType glyphs and advance from /W//DW. Adds a Type0 fixture, test and
+  golden (16 raster fixtures).
+
+
 ## 0.12.0 - 2026-12-10
 
 - Text advances now come from the PDF font widths through

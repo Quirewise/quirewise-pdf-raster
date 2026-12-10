@@ -741,6 +741,67 @@ static void qw_raster_text_cff(RasterCtx *ctx, const QwPdfRenderOp *op,
     free(mask);
 }
 
+
+static void qw_raster_text_type0(RasterCtx *ctx, const QwPdfRenderOp *op,
+                                 const QwPdfViewFontProgram *program,
+                                 const uint8_t *raw, size_t raw_length,
+                                 const double rgb[3], const char *font_name) {
+    double scale = op->data.text.size / (double)program->units_per_em;
+    double origin_x = 0.0;
+    size_t index = 0u;
+    uint8_t *mask = (uint8_t *)calloc(
+        (size_t)ctx->width * (size_t)ctx->height, 1u);
+    if (mask == NULL) return;
+    while (index + 1u < raw_length) {
+        uint32_t code = ((uint32_t)raw[index] << 8) | raw[index + 1u];
+        uint32_t gid = 0u;
+        QwPdfGlyphOutline outline;
+        index += 2u;
+        if (qw_pdf_view_font_cid_gid(ctx->doc, ctx->page_index, font_name, code,
+                                     &gid) != QW_STATUS_OK) {
+            continue;
+        }
+        memset(&outline, 0, sizeof(outline));
+        if (qw_pdf_glyph_outline(program->data, program->size, gid, &outline)) {
+            size_t contour;
+            size_t first = 0u;
+            for (contour = 0u; contour < outline.contour_count; ++contour) {
+                size_t last = outline.contour_end[contour];
+                if (last >= outline.count) break;
+                qw_raster_text_contour(ctx, &outline, &op->data.text.matrix,
+                                       scale, origin_x, first, last);
+                first = last + 1u;
+            }
+        }
+        memset(mask, 0, (size_t)ctx->width * (size_t)ctx->height);
+        if (qw_raster_mask_path(ctx, mask, 1, &op->ctm)) {
+            int x;
+            int y;
+            for (y = 0; y < ctx->height; ++y) {
+                for (x = 0; x < ctx->width; ++x) {
+                    if (mask[(size_t)y * (size_t)ctx->width + (size_t)x] != 0u) {
+                        qw_raster_blend(ctx, x, y, rgb,
+                                        (int)(255.0 * ctx->fill_alpha));
+                    }
+                }
+            }
+        }
+        qw_raster_reset_path(ctx);
+        qw_pdf_glyph_outline_free(&outline);
+        {
+            uint16_t advance = 0u;
+            if (qw_pdf_view_font_advance(ctx->doc, ctx->page_index, font_name,
+                                         code, &advance) != QW_STATUS_OK) {
+                advance = gid != 0u ? qw_pdf_glyph_advance_1000(
+                                          program->data, program->size, gid)
+                                    : 500u;
+            }
+            origin_x += (double)advance / 1000.0 * op->data.text.size;
+        }
+    }
+    free(mask);
+}
+
 static void qw_raster_text(RasterCtx *ctx, const QwPdfRenderOp *op,
                            const QwPdfDisplayList *list) {
     const QwPdfRenderTextEntry *entry;
@@ -786,6 +847,37 @@ static void qw_raster_text(RasterCtx *ctx, const QwPdfRenderOp *op,
     scale = program.units_per_em != 0u
                 ? op->data.text.size / (double)program.units_per_em
                 : 0.0;
+    {
+        int is_type0 = 0;
+        if (qw_pdf_view_font_is_type0(ctx->doc, ctx->page_index, font_name,
+                                      &is_type0) == QW_STATUS_OK &&
+            is_type0) {
+            const uint8_t *raw = NULL;
+            size_t raw_length = 0u;
+            if (entry->raw_length != 0u &&
+                (size_t)entry->raw_offset + entry->raw_length <=
+                    list->strings_size) {
+                raw = (const uint8_t *)list->strings + entry->raw_offset;
+                raw_length = entry->raw_length;
+            }
+            if (raw != NULL && raw_length >= 2u) {
+                double rgb0[3];
+                if (color == 0u) {
+                    rgb0[0] = ctx->fill[0];
+                    rgb0[1] = ctx->fill[1];
+                    rgb0[2] = ctx->fill[2];
+                } else {
+                    rgb0[0] = (double)((color >> 16) & 0xFFu) / 255.0;
+                    rgb0[1] = (double)((color >> 8) & 0xFFu) / 255.0;
+                    rgb0[2] = (double)(color & 0xFFu) / 255.0;
+                }
+                qw_raster_text_type0(ctx, op, &program, raw, raw_length, rgb0,
+                                     font_name);
+                return;
+            }
+            return;
+        }
+    }
     if (color == 0u) {
         rgb[0] = ctx->fill[0];
         rgb[1] = ctx->fill[1];

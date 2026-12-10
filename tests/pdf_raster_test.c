@@ -490,6 +490,32 @@ static void test_cff_text(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_type0_text(void) {
+    QwPdfViewDoc *doc = open_fixture("text-type0.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    size_t i;
+    size_t dark = 0u;
+
+    CHECK(doc != NULL, "type0 fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "type0 page rasterizes");
+    CHECK(image.ops_skipped == 0u, "type0 text op is applied");
+    for (i = 0u; i < (size_t)image.width * (size_t)image.height; ++i) {
+        const uint8_t *p = image.pixels + i * 4u;
+        if (p[0] < 80u && p[1] < 80u && p[2] < 80u) {
+            ++dark;
+        }
+    }
+    CHECK(dark > 30u, "type0 text pixels are drawn");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -507,6 +533,7 @@ int main(void) {
     test_blend_mode();
     test_text();
     test_cff_text();
+    test_type0_text();
     test_radial_shading();
     test_mesh();
     if (failures != 0) {
