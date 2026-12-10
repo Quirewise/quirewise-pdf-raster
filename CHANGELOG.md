@@ -1,5 +1,14 @@
 ﻿# Changelog
 
+## 0.30.0 - 2026-12-10
+
+- Knockout groups (/K true): each top-level paint operation (fill,
+  stroke, image, text) is drawn into a cleared layer and then composited
+  over the group's backdrop, replacing earlier elements where it paints.
+  Adds a knockout fixture whose red element is removed by the later blue
+  one (34 raster fixtures).
+
+
 ## 0.29.0 - 2026-12-10
 
 - Transparency groups: GROUP_BEGIN redirects drawing into an RGBA buffer

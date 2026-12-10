@@ -65,6 +65,8 @@ typedef struct RasterCtx {
     uint8_t *text_clip;
     uint8_t *group_parent[8];
     uint8_t *group_buffers[8];
+    uint8_t *group_backdrops[8];
+    int group_knockout[8];
     size_t group_depth;
 } RasterCtx;
 
@@ -1487,6 +1489,20 @@ static void qw_raster_group_begin(RasterCtx *ctx, const QwPdfRenderOp *op) {
     }
     ctx->group_parent[ctx->group_depth] = ctx->pixels;
     ctx->group_buffers[ctx->group_depth] = buffer;
+    ctx->group_backdrops[ctx->group_depth] = NULL;
+    ctx->group_knockout[ctx->group_depth] = 0;
+    if (op->data.group.knockout) {
+        uint8_t *backdrop = (uint8_t *)malloc(bytes);
+        if (backdrop != NULL) {
+            if (op->data.group.isolated) {
+                memset(backdrop, 0, bytes);
+            } else {
+                memcpy(backdrop, ctx->pixels, bytes);
+            }
+            ctx->group_backdrops[ctx->group_depth] = backdrop;
+            ctx->group_knockout[ctx->group_depth] = 1;
+        }
+    }
     ++ctx->group_depth;
     ctx->pixels = buffer;
 }
@@ -1520,7 +1536,51 @@ static void qw_raster_group_end(RasterCtx *ctx) {
     free(buffer);
     ctx->group_buffers[ctx->group_depth] = NULL;
     ctx->group_parent[ctx->group_depth] = NULL;
+    free(ctx->group_backdrops[ctx->group_depth]);
+    ctx->group_backdrops[ctx->group_depth] = NULL;
+    ctx->group_knockout[ctx->group_depth] = 0;
     ctx->pixels = parent;
+}
+
+
+static int qw_raster_knockout_active(const RasterCtx *ctx) {
+    return ctx->group_depth > 0u &&
+           ctx->group_knockout[ctx->group_depth - 1u] &&
+           ctx->group_backdrops[ctx->group_depth - 1u] != NULL;
+}
+
+static uint8_t *qw_raster_knockout_begin(RasterCtx *ctx) {
+    size_t bytes = (size_t)ctx->width * (size_t)ctx->height * 4u;
+    uint8_t *layer = (uint8_t *)calloc(bytes, 1u);
+    if (layer == NULL) {
+        return NULL;
+    }
+    ctx->pixels = layer;
+    return layer;
+}
+
+static void qw_raster_knockout_end(RasterCtx *ctx, uint8_t *layer) {
+    size_t i;
+    size_t count = (size_t)ctx->width * (size_t)ctx->height;
+    const uint8_t *backdrop = ctx->group_backdrops[ctx->group_depth - 1u];
+    uint8_t *target = ctx->group_buffers[ctx->group_depth - 1u];
+    for (i = 0u; i < count; ++i) {
+        const uint8_t *src = layer + i * 4u;
+        const uint8_t *base = backdrop + i * 4u;
+        uint8_t *dst = target + i * 4u;
+        int a = src[3];
+        if (a == 0) {
+            continue;
+        }
+        {
+            int inv = 255 - a;
+            dst[0] = (uint8_t)((src[0] * a + base[0] * inv) / 255);
+            dst[1] = (uint8_t)((src[1] * a + base[1] * inv) / 255);
+            dst[2] = (uint8_t)((src[2] * a + base[2] * inv) / 255);
+            dst[3] = (uint8_t)(a + base[3] * inv / 255);
+        }
+    }
+    free(layer);
 }
 
 static QwStatus qw_raster_exec(RasterCtx *ctx, const QwPdfDisplayList *list,
@@ -1579,10 +1639,15 @@ for (i = begin; i < end; ++i) {
                 (void)qw_raster_push(ctx, op->data.rect.x,
                                      op->data.rect.y);
                 break;
-            case QW_PDF_RENDER_OP_FILL:
+            case QW_PDF_RENDER_OP_FILL: {
+                uint8_t *ko = qw_raster_knockout_active(ctx)
+                                  ? qw_raster_knockout_begin(ctx)
+                                  : NULL;
                 qw_raster_fill(ctx, op, op->data.paint.rule);
+                if (ko != NULL) qw_raster_knockout_end(ctx, ko);
                 qw_raster_reset_path(ctx);
                 break;
+            }
             case QW_PDF_RENDER_OP_CLIP:
                 qw_raster_clip(ctx, op, op->data.paint.rule);
                 qw_raster_reset_path(ctx);
@@ -1706,17 +1771,32 @@ for (i = begin; i < end; ++i) {
             case QW_PDF_RENDER_OP_MESH_GOURAUD:
                 qw_raster_mesh(ctx, op, list);
                 break;
-            case QW_PDF_RENDER_OP_IMAGE:
+            case QW_PDF_RENDER_OP_IMAGE: {
+                uint8_t *ko = qw_raster_knockout_active(ctx)
+                                  ? qw_raster_knockout_begin(ctx)
+                                  : NULL;
                 qw_raster_image(ctx, op, list);
+                if (ko != NULL) qw_raster_knockout_end(ctx, ko);
                 break;
-            case QW_PDF_RENDER_OP_TEXT:
+            }
+            case QW_PDF_RENDER_OP_TEXT: {
+                uint8_t *ko = qw_raster_knockout_active(ctx)
+                                  ? qw_raster_knockout_begin(ctx)
+                                  : NULL;
                 qw_raster_text(ctx, op, list);
+                if (ko != NULL) qw_raster_knockout_end(ctx, ko);
                 qw_raster_reset_path(ctx);
                 break;
-            case QW_PDF_RENDER_OP_STROKE:
+            }
+            case QW_PDF_RENDER_OP_STROKE: {
+                uint8_t *ko = qw_raster_knockout_active(ctx)
+                                  ? qw_raster_knockout_begin(ctx)
+                                  : NULL;
                 qw_raster_stroke(ctx, op);
+                if (ko != NULL) qw_raster_knockout_end(ctx, ko);
                 qw_raster_reset_path(ctx);
                 break;
+            }
             default:
                 ++ctx->skipped;
                 break;

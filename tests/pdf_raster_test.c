@@ -920,6 +920,36 @@ static void test_transparency_group(void) {
     qw_pdf_view_close(plain_doc);
 }
 
+
+static void test_knockout_group(void) {
+    QwPdfViewDoc *plain_doc = open_fixture("form-group-plain.pdf");
+    QwPdfViewDoc *ko_doc = open_fixture("form-group-knockout.pdf");
+    QwPdfRasterImage plain;
+    QwPdfRasterImage knockout;
+    QwPdfRasterOptions options;
+    const uint8_t *plain_pixel;
+    const uint8_t *ko_pixel;
+
+    CHECK(plain_doc != NULL && ko_doc != NULL, "knockout fixtures open");
+    if (plain_doc == NULL || ko_doc == NULL) return;
+    memset(&plain, 0, sizeof(plain));
+    memset(&knockout, 0, sizeof(knockout));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(plain_doc, 0u, &options, &plain) == QW_STATUS_OK,
+          "plain group page rasterizes");
+    CHECK(qw_pdf_raster_page(ko_doc, 0u, &options, &knockout) == QW_STATUS_OK,
+          "knockout group page rasterizes");
+    plain_pixel = pixel_at(&plain, 50, 30);
+    ko_pixel = pixel_at(&knockout, 50, 30);
+    CHECK(ko_pixel[0] + 10 < plain_pixel[0],
+          "knockout removes the earlier red element");
+    CHECK(ko_pixel[2] > 180, "knockout keeps the last element");
+    qw_pdf_raster_image_free(&plain);
+    qw_pdf_raster_image_free(&knockout);
+    qw_pdf_view_close(plain_doc);
+    qw_pdf_view_close(ko_doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -944,6 +974,7 @@ int main(void) {
     test_form_soft_mask();
     test_form_image();
     test_transparency_group();
+    test_knockout_group();
     test_icc_image();
     test_type3_text();
     test_repeated_text();
