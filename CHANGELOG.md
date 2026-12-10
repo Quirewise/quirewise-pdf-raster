@@ -1,5 +1,11 @@
 ﻿# Changelog
 
+## 0.31.0 - 2026-12-10
+
+- Type3 invisible-mode coverage: adds a Tr 3 Type3 fixture whose glyph is
+  not painted; test and golden verify a blank page (35 raster fixtures).
+
+
 ## 0.30.0 - 2026-12-10
 
 - Knockout groups (/K true): each top-level paint operation (fill,

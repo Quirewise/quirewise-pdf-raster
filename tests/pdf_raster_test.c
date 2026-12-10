@@ -950,6 +950,29 @@ static void test_knockout_group(void) {
     qw_pdf_view_close(ko_doc);
 }
 
+
+static void test_type3_invisible(void) {
+    QwPdfViewDoc *doc = open_fixture("text-type3-invisible.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    size_t i;
+    int colored = 0;
+
+    CHECK(doc != NULL, "type3 invisible fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "type3 invisible page rasterizes");
+    for (i = 0u; i < (size_t)image.width * (size_t)image.height; ++i) {
+        const uint8_t *p = image.pixels + i * 4u;
+        if (p[0] != 255u || p[1] != 255u || p[2] != 255u) ++colored;
+    }
+    CHECK(colored == 0, "Tr 3 paints no Type3 glyph");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -977,6 +1000,7 @@ int main(void) {
     test_knockout_group();
     test_icc_image();
     test_type3_text();
+    test_type3_invisible();
     test_repeated_text();
     test_text_differences();
     test_cff_text();
