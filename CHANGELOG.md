@@ -1,5 +1,13 @@
 ﻿# Changelog
 
+## 0.16.0 - 2026-12-10
+
+- Simple-font text now maps codes through the PDF encoding before the
+  cmap lookup, so /Differences and WinAnsi/MacRoman high codes select the
+  right glyphs. Adds a /Differences fixture, test and golden (18 raster
+  fixtures).
+
+
 ## 0.15.0 - 2026-12-10
 
 - Soft masks now participate in the graphics state: q/Q keeps a

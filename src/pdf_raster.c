@@ -932,7 +932,18 @@ static void qw_raster_text(RasterCtx *ctx, const QwPdfRenderOp *op,
                 continue;
             }
         }
-        gid = qw_pdf_glyph_gid_for_code(program.data, program.size, codepoint);
+        {
+            uint32_t unicode = codepoint;
+            if (qw_pdf_view_font_unicode(ctx->doc, ctx->page_index, font_name,
+                                         codepoint, &unicode) != QW_STATUS_OK) {
+                unicode = codepoint;
+            }
+            gid = qw_pdf_glyph_gid_for_code(program.data, program.size, unicode);
+            if (gid == 0u && unicode != codepoint) {
+                gid = qw_pdf_glyph_gid_for_code(program.data, program.size,
+                                                codepoint);
+            }
+        }
         if (gid == 0u) {
             origin_x += 0.25 * op->data.text.size;
             continue;
