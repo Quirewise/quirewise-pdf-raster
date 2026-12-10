@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 0.22.0 - 2026-12-10
+
+- Coverage for expanded /Indexed palettes and raw CMYK images: adds the
+  image-indexed8, image-raw-cmyk and image-cmyk-jpeg fixtures with tests and
+  goldens (24 raster fixtures).
+
+
 ## 0.21.0 - 2026-12-10
 
 - Text masks are bounded: each glyph reuses one page-sized mask buffer and

@@ -661,6 +661,55 @@ static void test_repeated_text(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_indexed_and_cmyk(void) {
+    QwPdfViewDoc *doc = open_fixture("image-indexed8.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    size_t i;
+    size_t colored = 0u;
+
+    CHECK(doc != NULL, "indexed fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "indexed page rasterizes");
+    CHECK(image.ops_skipped == 0u, "indexed image op is applied");
+    for (i = 0u; i < (size_t)image.width * (size_t)image.height; ++i) {
+        const uint8_t *p = image.pixels + i * 4u;
+        if (p[0] != 255u || p[1] != 255u || p[2] != 255u) {
+            ++colored;
+        }
+    }
+    CHECK(colored == (size_t)image.width * (size_t)image.height,
+          "indexed palette covers the image");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+
+    doc = open_fixture("image-raw-cmyk.pdf");
+    CHECK(doc != NULL, "cmyk fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "cmyk page rasterizes");
+    CHECK(image.ops_skipped == 0u, "cmyk image op is applied");
+    {
+        size_t colored = 0u;
+        for (i = 0u; i < (size_t)image.width * (size_t)image.height; ++i) {
+            const uint8_t *p = image.pixels + i * 4u;
+            if (p[0] != 255u || p[1] != 255u || p[2] != 255u) {
+                ++colored;
+            }
+        }
+        CHECK(colored == (size_t)image.width * (size_t)image.height,
+              "cmyk image covers the page");
+    }
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -670,6 +719,7 @@ int main(void) {
     test_budget_and_scale();
     test_locked();
     test_image();
+    test_indexed_and_cmyk();
     test_image_smask();
     test_jpeg_image();
     test_jp2_image();

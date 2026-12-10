@@ -23,7 +23,7 @@ be uploaded as a texture or written as PNG by a host.
 - 渐变：`SHADING_AXIAL`、`SHADING_RADIAL`（逐像素解两圆参数，含 ramp stops
   与 extend），`MESH_GOURAUD`（三角形重心坐标插值）；
 - 图像：8 位灰度/RGB/CMYK 原始样本（XObject + 内联），单位正方形 + CTM，
-  最近邻采样并应用裁剪与 /SMask 覆盖；JPEG（DCT）经 quirewise-jpeg、JPEG 2000（JPX）经
+  最近邻采样并应用裁剪与 /SMask 覆盖；Indexed 调色板由 view 展开为 RGB；JPEG（DCT）经 quirewise-jpeg、JPEG 2000（JPX）经
   quirewise-jp2 解码后绘制；
 - 页面范围：`CropBox`，按 `options->scale` 缩放，像素预算 `max_pixels`；
 - 视口：`has_viewport` + `viewport_{x0,y0,x1,y1}` 只渲染页面指定矩形（缩略图）；
