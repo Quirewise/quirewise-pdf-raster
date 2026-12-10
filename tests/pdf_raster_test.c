@@ -516,6 +516,28 @@ static void test_type0_text(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_soft_mask(void) {
+    QwPdfViewDoc *doc = open_fixture("soft-mask.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    const uint8_t *p;
+
+    CHECK(doc != NULL, "soft mask fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "soft mask page rasterizes");
+    CHECK(image.ops_skipped == 0u, "soft mask ops are applied");
+    p = pixel_at(&image, 10, 10);
+    CHECK(p[0] > 230, "mask keeps red");
+    CHECK(p[1] > 100 && p[1] < 160, "half-luminance mask halves the fill");
+    CHECK(p[2] > 100 && p[2] < 160, "green channel is halved too");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -534,6 +556,7 @@ int main(void) {
     test_text();
     test_cff_text();
     test_type0_text();
+    test_soft_mask();
     test_radial_shading();
     test_mesh();
     if (failures != 0) {

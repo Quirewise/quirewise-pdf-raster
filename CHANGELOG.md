@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 0.14.0 - 2026-12-10
+
+- Soft masks: mask op ranges render into a separate luminance/alpha
+  buffer and scale subsequent coverage. Adds a soft-mask fixture, test and
+  golden (17 raster fixtures).
+
+
 ## 0.13.0 - 2026-12-10
 
 - Type0/Identity-H text: raw two-byte codes map through CIDToGIDMap to
