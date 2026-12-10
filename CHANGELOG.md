@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 0.17.0 - 2026-12-10
+
+- CFF text resolves glyphs by the PDF encoding's glyph name (the
+  /Differences name or the base encoding's Adobe name) before falling
+  back to the ASCII-name table. Goldens unchanged (18 raster fixtures).
+
+
 ## 0.16.0 - 2026-12-10
 
 - Simple-font text now maps codes through the PDF encoding before the
