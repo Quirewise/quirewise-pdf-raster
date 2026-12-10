@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 0.18.0 - 2026-12-10
+
+- Type0 + CFF: CIDFontType0C descendants resolve two-byte codes through
+  the CFF charset (CID -> GID) and fill the flattened charstring. Adds a
+  Type0/CFF fixture, test and golden (19 raster fixtures).
+
+
 ## 0.17.0 - 2026-12-10
 
 - CFF text resolves glyphs by the PDF encoding's glyph name (the
