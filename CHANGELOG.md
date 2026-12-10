@@ -1,5 +1,11 @@
 ﻿# Changelog
 
+## 0.23.0 - 2026-12-10
+
+- Type3 glyph coverage: adds a Type3 fixture whose CharProc paints a unit
+  square; test and golden verify placement (25 raster fixtures).
+
+
 ## 0.22.0 - 2026-12-10
 
 - Coverage for expanded /Indexed palettes and raw CMYK images: adds the

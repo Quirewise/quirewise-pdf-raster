@@ -710,6 +710,29 @@ static void test_indexed_and_cmyk(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_type3_text(void) {
+    QwPdfViewDoc *doc = open_fixture("text-type3.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    const uint8_t *inside;
+    const uint8_t *outside;
+
+    CHECK(doc != NULL, "type3 fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "type3 page rasterizes");
+    CHECK(image.ops_skipped == 0u, "type3 charproc ops are applied");
+    inside = pixel_at(&image, 15, 43);
+    outside = pixel_at(&image, 5, 43);
+    CHECK(inside[0] < 80, "type3 glyph square is filled");
+    CHECK(is_white(outside), "outside the glyph stays blank");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -728,6 +751,7 @@ int main(void) {
     test_alpha();
     test_blend_mode();
     test_text();
+    test_type3_text();
     test_repeated_text();
     test_text_differences();
     test_cff_text();
