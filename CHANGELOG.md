@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 0.35.0 - 2026-12-10
+
+- R13 annotation subtype coverage: adds Text, FreeText (embedded font),
+  Highlight (multiply blend) and Ink appearances; tests assert icon colour,
+  multiply highlight, glyph pixels and ink strokes (38 raster fixtures).
+
+
 ## 0.34.0 - 2026-12-10
 
 - R17 combination coverage: a crop-box page with an isolated transparency

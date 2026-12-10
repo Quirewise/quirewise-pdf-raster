@@ -1114,6 +1114,49 @@ static void test_combo_scene(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_annotation_types(void) {
+    QwPdfViewDoc *doc = open_fixture("annot-types.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    int x;
+    int y;
+    int dark = 0;
+    int ink = 0;
+    const uint8_t *icon;
+    const uint8_t *highlight;
+
+    CHECK(doc != NULL, "annotation types fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "annotation types page rasterizes");
+    icon = pixel_at(&image, 15, 80);
+    highlight = pixel_at(&image, 130, 30);
+    CHECK(icon[0] > 200 && icon[1] > 180 && icon[2] < 80,
+          "Text annotation icon is yellow");
+    CHECK(highlight[0] > 200 && highlight[1] > 200 && highlight[2] > 80 &&
+              highlight[2] < 170,
+          "Highlight multiply blend is applied");
+    for (y = 60; y < 89; ++y) {
+        for (x = 40; x < 100; ++x) {
+            const uint8_t *p = pixel_at(&image, x, y);
+            if (p[0] < 120 && p[1] < 120 && p[2] < 120) ++dark;
+        }
+    }
+    CHECK(dark > 5, "FreeText glyphs are painted");
+    for (y = 60; y < 89; ++y) {
+        for (x = 110; x < 190; ++x) {
+            const uint8_t *p = pixel_at(&image, x, y);
+            if (p[0] < 120 && p[1] < 120 && p[2] < 120) ++ink;
+        }
+    }
+    CHECK(ink > 10, "Ink strokes are painted");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -1145,6 +1188,7 @@ int main(void) {
     test_jpx_alpha();
     test_thumbnail();
     test_combo_scene();
+    test_annotation_types();
     test_repeated_text();
     test_text_differences();
     test_cff_text();
