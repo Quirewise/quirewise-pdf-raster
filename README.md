@@ -17,6 +17,7 @@ be uploaded as a texture or written as PNG by a host.
 - 描边：按线宽的距离场绘制，圆头/圆角（端点覆盖）；
 - 文本：TrueType 字形轮廓填充（二次曲线扁平化、文本矩阵、cmap/hmtx），
   CFF 字形（/Encoding 字形名 → charset → 扁平化 charstring）同样填充；
+  文本按显示列表的字体表/字形表绘制（form/annotation 内嵌字体同样生效）；
   Type3 的 CharProc 由 render 内联解释；Type0/Identity-H 按原始两字节码
   经 CIDToGIDMap（CFF 走 charset CID→GID）
   取字形；简单字体先经

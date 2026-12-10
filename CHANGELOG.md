@@ -1,5 +1,14 @@
 ﻿# Changelog
 
+## 0.24.0 - 2026-12-10
+
+- Text drawing consumes the display-list font and glyph tables: one code
+  path for TrueType/CFF/Type0, no page-resource lookups, and text inside
+  form XObjects with embedded fonts now renders. The text code shrinks by
+  ~460 lines. Adds a form-text fixture, test and golden (26 raster
+  fixtures).
+
+
 ## 0.23.0 - 2026-12-10
 
 - Type3 glyph coverage: adds a Type3 fixture whose CharProc paints a unit

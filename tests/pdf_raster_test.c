@@ -733,6 +733,29 @@ static void test_type3_text(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_form_text(void) {
+    QwPdfViewDoc *doc = open_fixture("form-text-truetype.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    const uint8_t *inside;
+    const uint8_t *outside;
+
+    CHECK(doc != NULL, "form text fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "form text page rasterizes");
+    CHECK(image.ops_skipped == 0u, "form text op is applied");
+    inside = pixel_at(&image, 12, 25);
+    outside = pixel_at(&image, 40, 25);
+    CHECK(inside[0] < 120, "form-embedded font text is drawn");
+    CHECK(is_white(outside), "form text stays inside its glyph");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -751,6 +774,7 @@ int main(void) {
     test_alpha();
     test_blend_mode();
     test_text();
+    test_form_text();
     test_type3_text();
     test_repeated_text();
     test_text_differences();
