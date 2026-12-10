@@ -822,6 +822,31 @@ static void test_text_render_modes(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_form_soft_mask(void) {
+    QwPdfViewDoc *doc = open_fixture("form-softmask.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    const uint8_t *inside;
+    const uint8_t *outside;
+
+    CHECK(doc != NULL, "form soft mask fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "form soft mask page rasterizes");
+    CHECK(image.ops_skipped == 0u, "soft mask ops are applied");
+    inside = pixel_at(&image, 50, 30);
+    outside = pixel_at(&image, 5, 5);
+    CHECK(inside[0] > 240 && inside[1] > 100 && inside[1] < 160 &&
+              inside[2] > 100 && inside[2] < 160,
+          "luminosity mask halves the red fill");
+    CHECK(is_white(outside), "outside the masked fill stays blank");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -843,6 +868,7 @@ int main(void) {
     test_form_text();
     test_annotation_appearance();
     test_text_render_modes();
+    test_form_soft_mask();
     test_type3_text();
     test_repeated_text();
     test_text_differences();

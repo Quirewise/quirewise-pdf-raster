@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 0.27.0 - 2026-12-10
+
+- Soft-mask scope coverage: adds a form-softmask fixture whose form applies
+  a luminosity mask to a red fill; test and golden verify the 50% blend
+  (29 raster fixtures).
+
+
 ## 0.26.0 - 2026-12-10
 
 - Text rendering modes: fill (0/4), stroke (1/5), fill+stroke (2/6),
