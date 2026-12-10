@@ -66,6 +66,8 @@ typedef struct RasterCtx {
         int valid;
     } fonts[8];
     size_t font_count;
+    uint8_t *glyph_mask;
+    size_t glyph_mask_size;
 } RasterCtx;
 
 
@@ -393,7 +395,8 @@ static void qw_raster_flatten_curve(RasterCtx *ctx, const QwPdfRenderMatrix *m,
 
 /* Rasterizes the current path into `mask` (0 or 255) with the given rule. */
 static int qw_raster_mask_path(const RasterCtx *ctx, uint8_t *mask,
-                               int rule, const QwPdfRenderMatrix *m) {
+                               int rule, const QwPdfRenderMatrix *m,
+                               int min_row, int max_row) {
     double *xs = NULL;
     int *dirs = NULL;
     size_t i;
@@ -411,7 +414,9 @@ static int qw_raster_mask_path(const RasterCtx *ctx, uint8_t *mask,
         free(dirs);
         return 0;
     }
-    for (y = 0; y < ctx->height; ++y) {
+    if (min_row < 0) min_row = 0;
+    if (max_row > ctx->height) max_row = ctx->height;
+    for (y = min_row; y < max_row; ++y) {
         double scan = (double)y + 0.5;
         size_t crossings = 0u;
         uint8_t *row = mask + (size_t)y * (size_t)ctx->width;
@@ -705,6 +710,72 @@ static const QwPdfViewFontProgram *qw_raster_font(RasterCtx *ctx,
     return &slot->program;
 }
 
+
+static void qw_raster_path_row_bounds(const RasterCtx *ctx,
+                                      const QwPdfRenderMatrix *ctm,
+                                      int *out_min, int *out_max) {
+    double min_y = 1e30;
+    double max_y = -1e30;
+    size_t i;
+    for (i = 0u; i < ctx->path_count; ++i) {
+        double dx;
+        double dy;
+        qw_raster_point(ctx, ctm, ctx->path[i].x, ctx->path[i].y, &dx, &dy);
+        if (dy < min_y) min_y = dy;
+        if (dy > max_y) max_y = dy;
+    }
+    if (min_y > max_y) {
+        *out_min = 0;
+        *out_max = 0;
+        return;
+    }
+    *out_min = (int)floor(min_y);
+    *out_max = (int)ceil(max_y) + 1;
+    if (*out_min < 0) *out_min = 0;
+    if (*out_max > ctx->height) *out_max = ctx->height;
+}
+
+static void qw_raster_text_fill(RasterCtx *ctx, const QwPdfRenderOp *op,
+                                const double rgb[3]) {
+    int min_row;
+    int max_row;
+    int x;
+    int y;
+    if (ctx->path_count < 2u) {
+        qw_raster_reset_path(ctx);
+        return;
+    }
+    qw_raster_path_row_bounds(ctx, &op->ctm, &min_row, &max_row);
+    if (min_row >= max_row) {
+        qw_raster_reset_path(ctx);
+        return;
+    }
+    if (ctx->glyph_mask == NULL) {
+        ctx->glyph_mask = (uint8_t *)malloc((size_t)ctx->width *
+                                            (size_t)ctx->height);
+        if (ctx->glyph_mask == NULL) {
+            qw_raster_reset_path(ctx);
+            return;
+        }
+        ctx->glyph_mask_size = (size_t)ctx->width * (size_t)ctx->height;
+    }
+    memset(ctx->glyph_mask + (size_t)min_row * (size_t)ctx->width, 0,
+           (size_t)(max_row - min_row) * (size_t)ctx->width);
+    if (qw_raster_mask_path(ctx, ctx->glyph_mask, 1, &op->ctm, min_row,
+                            max_row)) {
+        for (y = min_row; y < max_row; ++y) {
+            for (x = 0; x < ctx->width; ++x) {
+                if (ctx->glyph_mask[(size_t)y * (size_t)ctx->width +
+                                    (size_t)x] != 0u) {
+                    qw_raster_blend(ctx, x, y, rgb,
+                                    (int)(255.0 * ctx->fill_alpha));
+                }
+            }
+        }
+    }
+    qw_raster_reset_path(ctx);
+}
+
 static void qw_raster_text_cff(RasterCtx *ctx, const QwPdfRenderOp *op,
                                const QwPdfDisplayList *list,
                                const QwPdfViewFontProgram *program,
@@ -779,20 +850,7 @@ static void qw_raster_text_cff(RasterCtx *ctx, const QwPdfRenderOp *op,
                 first = last + 1u;
             }
         }
-        memset(mask, 0, (size_t)ctx->width * (size_t)ctx->height);
-        if (qw_raster_mask_path(ctx, mask, 1, &op->ctm)) {
-            int x;
-            int y;
-            for (y = 0; y < ctx->height; ++y) {
-                for (x = 0; x < ctx->width; ++x) {
-                    if (mask[(size_t)y * (size_t)ctx->width + (size_t)x] != 0u) {
-                        qw_raster_blend(ctx, x, y, rgb,
-                                        (int)(255.0 * ctx->fill_alpha));
-                    }
-                }
-            }
-        }
-        qw_raster_reset_path(ctx);
+        qw_raster_text_fill(ctx, op, rgb);
         qw_pdf_cff_glyph_free(&glyph);
         {
             uint16_t advance = 0u;
@@ -856,20 +914,7 @@ static void qw_raster_text_type0_cff(RasterCtx *ctx, const QwPdfRenderOp *op,
                 first = last + 1u;
             }
         }
-        memset(mask, 0, (size_t)ctx->width * (size_t)ctx->height);
-        if (qw_raster_mask_path(ctx, mask, 1, &op->ctm)) {
-            int x;
-            int y;
-            for (y = 0; y < ctx->height; ++y) {
-                for (x = 0; x < ctx->width; ++x) {
-                    if (mask[(size_t)y * (size_t)ctx->width + (size_t)x] != 0u) {
-                        qw_raster_blend(ctx, x, y, rgb,
-                                        (int)(255.0 * ctx->fill_alpha));
-                    }
-                }
-            }
-        }
-        qw_raster_reset_path(ctx);
+        qw_raster_text_fill(ctx, op, rgb);
         qw_pdf_cff_glyph_free(&glyph);
         {
             uint16_t advance = 0u;
@@ -914,20 +959,7 @@ static void qw_raster_text_type0(RasterCtx *ctx, const QwPdfRenderOp *op,
                 first = last + 1u;
             }
         }
-        memset(mask, 0, (size_t)ctx->width * (size_t)ctx->height);
-        if (qw_raster_mask_path(ctx, mask, 1, &op->ctm)) {
-            int x;
-            int y;
-            for (y = 0; y < ctx->height; ++y) {
-                for (x = 0; x < ctx->width; ++x) {
-                    if (mask[(size_t)y * (size_t)ctx->width + (size_t)x] != 0u) {
-                        qw_raster_blend(ctx, x, y, rgb,
-                                        (int)(255.0 * ctx->fill_alpha));
-                    }
-                }
-            }
-        }
-        qw_raster_reset_path(ctx);
+        qw_raster_text_fill(ctx, op, rgb);
         qw_pdf_glyph_outline_free(&outline);
         {
             uint16_t advance = 0u;
@@ -957,8 +989,6 @@ static void qw_raster_text(RasterCtx *ctx, const QwPdfRenderOp *op,
     uint8_t *mask;
     char name_buffer[128];
     const QwPdfViewFontProgram *program;
-    int x;
-    int y;
 
     if (ctx->doc == NULL || op->data.text.text_index >= list->text_count) {
         return;
@@ -1083,18 +1113,7 @@ static void qw_raster_text(RasterCtx *ctx, const QwPdfRenderOp *op,
                 first = last + 1u;
             }
         }
-        memset(mask, 0, (size_t)ctx->width * (size_t)ctx->height);
-        if (qw_raster_mask_path(ctx, mask, 1, &op->ctm)) {
-            for (y = 0; y < ctx->height; ++y) {
-                for (x = 0; x < ctx->width; ++x) {
-                    if (mask[(size_t)y * (size_t)ctx->width + (size_t)x] != 0u) {
-                        qw_raster_blend(ctx, x, y, rgb,
-                                        (int)(255.0 * ctx->fill_alpha));
-                    }
-                }
-            }
-        }
-        qw_raster_reset_path(ctx);
+        qw_raster_text_fill(ctx, op, rgb);
         {
             uint16_t advance = 0u;
             if (qw_pdf_view_font_advance(ctx->doc, ctx->page_index, font_name,
@@ -1118,7 +1137,7 @@ static void qw_raster_fill(RasterCtx *ctx, const QwPdfRenderOp *op,
     if (mask == NULL) {
         return;
     }
-    if (!qw_raster_mask_path(ctx, mask, rule, &op->ctm)) {
+    if (!qw_raster_mask_path(ctx, mask, rule, &op->ctm, 0, ctx->height)) {
         free(mask);
         return;
     }
@@ -1140,7 +1159,7 @@ static void qw_raster_clip(RasterCtx *ctx, const QwPdfRenderOp *op, int rule) {
     if (mask == NULL) {
         return;
     }
-    if (!qw_raster_mask_path(ctx, mask, rule, &op->ctm)) {
+    if (!qw_raster_mask_path(ctx, mask, rule, &op->ctm, 0, ctx->height)) {
         free(mask);
         return;
     }
@@ -2045,6 +2064,7 @@ QwStatus qw_pdf_raster_page(const QwPdfViewDoc *doc, size_t index,
             free(ctx.clip);
             qw_raster_mask_release(&ctx);
         free(ctx.mask);
+        free(ctx.glyph_mask);
             return status;
         }
                 status = qw_raster_exec(&ctx, &list, 0u, list.op_count);
@@ -2055,6 +2075,7 @@ QwStatus qw_pdf_raster_page(const QwPdfViewDoc *doc, size_t index,
             free(ctx.clip);
             qw_raster_mask_release(&ctx);
         free(ctx.mask);
+        free(ctx.glyph_mask);
             return status;
         }
         out_image->struct_size = sizeof(*out_image);

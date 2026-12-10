@@ -1,5 +1,13 @@
 ﻿# Changelog
 
+## 0.21.0 - 2026-12-10
+
+- Text masks are bounded: each glyph reuses one page-sized mask buffer and
+  only clears, rasterises and blends the rows inside the glyph's device
+  bounding box. A 595x842 page with 400 glyphs rasterises in ~17 ms warm
+  with unchanged goldens.
+
+
 ## 0.20.0 - 2026-12-10
 
 - Performance: page fonts are fetched once per page (cached decoded
