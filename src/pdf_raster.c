@@ -1,6 +1,7 @@
 #include "quirewise/pdf_raster/pdf_raster.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -545,6 +546,194 @@ static void qw_raster_text_contour(RasterCtx *ctx,
     }
 }
 
+
+static int qw_raster_cff_name(uint32_t codepoint, char *out, size_t cap) {
+    switch (codepoint) {
+    case 32: snprintf(out, cap, "%s", "space"); return 1;
+    case 33: snprintf(out, cap, "%s", "exclam"); return 1;
+    case 34: snprintf(out, cap, "%s", "quotedbl"); return 1;
+    case 35: snprintf(out, cap, "%s", "numbersign"); return 1;
+    case 36: snprintf(out, cap, "%s", "dollar"); return 1;
+    case 37: snprintf(out, cap, "%s", "percent"); return 1;
+    case 38: snprintf(out, cap, "%s", "ampersand"); return 1;
+    case 39: snprintf(out, cap, "%s", "quotesingle"); return 1;
+    case 40: snprintf(out, cap, "%s", "parenleft"); return 1;
+    case 41: snprintf(out, cap, "%s", "parenright"); return 1;
+    case 42: snprintf(out, cap, "%s", "asterisk"); return 1;
+    case 43: snprintf(out, cap, "%s", "plus"); return 1;
+    case 44: snprintf(out, cap, "%s", "comma"); return 1;
+    case 45: snprintf(out, cap, "%s", "hyphen"); return 1;
+    case 46: snprintf(out, cap, "%s", "period"); return 1;
+    case 47: snprintf(out, cap, "%s", "slash"); return 1;
+    case 58: snprintf(out, cap, "%s", "colon"); return 1;
+    case 59: snprintf(out, cap, "%s", "semicolon"); return 1;
+    case 60: snprintf(out, cap, "%s", "less"); return 1;
+    case 61: snprintf(out, cap, "%s", "equal"); return 1;
+    case 62: snprintf(out, cap, "%s", "greater"); return 1;
+    case 63: snprintf(out, cap, "%s", "question"); return 1;
+    case 64: snprintf(out, cap, "%s", "at"); return 1;
+    case 91: snprintf(out, cap, "%s", "bracketleft"); return 1;
+    case 92: snprintf(out, cap, "%s", "backslash"); return 1;
+    case 93: snprintf(out, cap, "%s", "bracketright"); return 1;
+    case 94: snprintf(out, cap, "%s", "asciicircum"); return 1;
+    case 95: snprintf(out, cap, "%s", "underscore"); return 1;
+    case 96: snprintf(out, cap, "%s", "grave"); return 1;
+    case 123: snprintf(out, cap, "%s", "braceleft"); return 1;
+    case 124: snprintf(out, cap, "%s", "bar"); return 1;
+    case 125: snprintf(out, cap, "%s", "braceright"); return 1;
+    case 126: snprintf(out, cap, "%s", "asciitilde"); return 1;
+    case 48: snprintf(out, cap, "%s", "zero"); return 1;
+    case 49: snprintf(out, cap, "%s", "one"); return 1;
+    case 50: snprintf(out, cap, "%s", "two"); return 1;
+    case 51: snprintf(out, cap, "%s", "three"); return 1;
+    case 52: snprintf(out, cap, "%s", "four"); return 1;
+    case 53: snprintf(out, cap, "%s", "five"); return 1;
+    case 54: snprintf(out, cap, "%s", "six"); return 1;
+    case 55: snprintf(out, cap, "%s", "seven"); return 1;
+    case 56: snprintf(out, cap, "%s", "eight"); return 1;
+    case 57: snprintf(out, cap, "%s", "nine"); return 1;
+    case 65: snprintf(out, cap, "%s", "A"); return 1;
+    case 66: snprintf(out, cap, "%s", "B"); return 1;
+    case 67: snprintf(out, cap, "%s", "C"); return 1;
+    case 68: snprintf(out, cap, "%s", "D"); return 1;
+    case 69: snprintf(out, cap, "%s", "E"); return 1;
+    case 70: snprintf(out, cap, "%s", "F"); return 1;
+    case 71: snprintf(out, cap, "%s", "G"); return 1;
+    case 72: snprintf(out, cap, "%s", "H"); return 1;
+    case 73: snprintf(out, cap, "%s", "I"); return 1;
+    case 74: snprintf(out, cap, "%s", "J"); return 1;
+    case 75: snprintf(out, cap, "%s", "K"); return 1;
+    case 76: snprintf(out, cap, "%s", "L"); return 1;
+    case 77: snprintf(out, cap, "%s", "M"); return 1;
+    case 78: snprintf(out, cap, "%s", "N"); return 1;
+    case 79: snprintf(out, cap, "%s", "O"); return 1;
+    case 80: snprintf(out, cap, "%s", "P"); return 1;
+    case 81: snprintf(out, cap, "%s", "Q"); return 1;
+    case 82: snprintf(out, cap, "%s", "R"); return 1;
+    case 83: snprintf(out, cap, "%s", "S"); return 1;
+    case 84: snprintf(out, cap, "%s", "T"); return 1;
+    case 85: snprintf(out, cap, "%s", "U"); return 1;
+    case 86: snprintf(out, cap, "%s", "V"); return 1;
+    case 87: snprintf(out, cap, "%s", "W"); return 1;
+    case 88: snprintf(out, cap, "%s", "X"); return 1;
+    case 89: snprintf(out, cap, "%s", "Y"); return 1;
+    case 90: snprintf(out, cap, "%s", "Z"); return 1;
+    case 97: snprintf(out, cap, "%s", "a"); return 1;
+    case 98: snprintf(out, cap, "%s", "b"); return 1;
+    case 99: snprintf(out, cap, "%s", "c"); return 1;
+    case 100: snprintf(out, cap, "%s", "d"); return 1;
+    case 101: snprintf(out, cap, "%s", "e"); return 1;
+    case 102: snprintf(out, cap, "%s", "f"); return 1;
+    case 103: snprintf(out, cap, "%s", "g"); return 1;
+    case 104: snprintf(out, cap, "%s", "h"); return 1;
+    case 105: snprintf(out, cap, "%s", "i"); return 1;
+    case 106: snprintf(out, cap, "%s", "j"); return 1;
+    case 107: snprintf(out, cap, "%s", "k"); return 1;
+    case 108: snprintf(out, cap, "%s", "l"); return 1;
+    case 109: snprintf(out, cap, "%s", "m"); return 1;
+    case 110: snprintf(out, cap, "%s", "n"); return 1;
+    case 111: snprintf(out, cap, "%s", "o"); return 1;
+    case 112: snprintf(out, cap, "%s", "p"); return 1;
+    case 113: snprintf(out, cap, "%s", "q"); return 1;
+    case 114: snprintf(out, cap, "%s", "r"); return 1;
+    case 115: snprintf(out, cap, "%s", "s"); return 1;
+    case 116: snprintf(out, cap, "%s", "t"); return 1;
+    case 117: snprintf(out, cap, "%s", "u"); return 1;
+    case 118: snprintf(out, cap, "%s", "v"); return 1;
+    case 119: snprintf(out, cap, "%s", "w"); return 1;
+    case 120: snprintf(out, cap, "%s", "x"); return 1;
+    case 121: snprintf(out, cap, "%s", "y"); return 1;
+    case 122: snprintf(out, cap, "%s", "z"); return 1;
+    default:
+        break;
+    }
+    (void)out;
+    (void)cap;
+    return 0;
+}
+
+static void qw_raster_text_cff(RasterCtx *ctx, const QwPdfRenderOp *op,
+                               const QwPdfDisplayList *list,
+                               const QwPdfViewFontProgram *program,
+                               const uint8_t *text, size_t length,
+                               const double rgb[3]) {
+    double matrix_a = 0.001;
+    double matrix_d = 0.001;
+    double origin_x = 0.0;
+    size_t index = 0u;
+    uint8_t *mask = (uint8_t *)calloc(
+        (size_t)ctx->width * (size_t)ctx->height, 1u);
+    if (mask == NULL) return;
+    (void)list;
+    qw_pdf_cff_font_matrix(program->data, program->size, &matrix_a, &matrix_d);
+    while (index < length) {
+        uint32_t codepoint = text[index++];
+        char name[32];
+        uint32_t gid = 0u;
+        QwPdfCffGlyph glyph;
+        size_t contour;
+        size_t first = 0u;
+        memset(&glyph, 0, sizeof(glyph));
+        if (codepoint >= 0x80u) {
+            if ((codepoint & 0xE0u) == 0xC0u && index < length) {
+                codepoint = ((codepoint & 0x1Fu) << 6) | (text[index++] & 0x3Fu);
+            } else if ((codepoint & 0xF0u) == 0xE0u && index + 1u < length) {
+                codepoint = ((codepoint & 0x0Fu) << 12) |
+                            ((uint32_t)(text[index] & 0x3Fu) << 6) |
+                            (text[index + 1u] & 0x3Fu);
+                index += 2u;
+            } else {
+                continue;
+            }
+        }
+        if (!qw_raster_cff_name(codepoint, name, sizeof(name)) ||
+            !qw_pdf_cff_gid_for_name(program->data, program->size, name, &gid)) {
+            origin_x += 0.25 * op->data.text.size;
+            continue;
+        }
+        if (qw_pdf_cff_glyph_outline(program->data, program->size, gid,
+                                     &glyph)) {
+            for (contour = 0u; contour < glyph.contour_count; ++contour) {
+                size_t last = glyph.contour_end[contour];
+                size_t i;
+                if (last >= glyph.count) break;
+                ctx->has_subpath = 1;
+                ctx->subpath_start = ctx->path_count;
+                for (i = first; i <= last; ++i) {
+                    double gx = glyph.x[i] * matrix_a * op->data.text.size +
+                                origin_x;
+                    double gy = glyph.y[i] * matrix_d * op->data.text.size;
+                    qw_raster_push(ctx,
+                                   op->data.text.matrix.a * gx +
+                                       op->data.text.matrix.c * gy +
+                                       op->data.text.matrix.e,
+                                   op->data.text.matrix.b * gx +
+                                       op->data.text.matrix.d * gy +
+                                       op->data.text.matrix.f);
+                }
+                first = last + 1u;
+            }
+        }
+        memset(mask, 0, (size_t)ctx->width * (size_t)ctx->height);
+        if (qw_raster_mask_path(ctx, mask, 1, &op->ctm)) {
+            int x;
+            int y;
+            for (y = 0; y < ctx->height; ++y) {
+                for (x = 0; x < ctx->width; ++x) {
+                    if (mask[(size_t)y * (size_t)ctx->width + (size_t)x] != 0u) {
+                        qw_raster_blend(ctx, x, y, rgb,
+                                        (int)(255.0 * ctx->fill_alpha));
+                    }
+                }
+            }
+        }
+        qw_raster_reset_path(ctx);
+        qw_pdf_cff_glyph_free(&glyph);
+        origin_x += 0.5 * op->data.text.size;
+    }
+    free(mask);
+}
+
 static void qw_raster_text(RasterCtx *ctx, const QwPdfRenderOp *op,
                            const QwPdfDisplayList *list) {
     const QwPdfRenderTextEntry *entry;
@@ -584,11 +773,12 @@ static void qw_raster_text(RasterCtx *ctx, const QwPdfRenderOp *op,
     length = entry->length;
     memset(&program, 0, sizeof(program));
     if (qw_pdf_view_font_program(ctx->doc, ctx->page_index, font_name,
-                                 &program) != QW_STATUS_OK ||
-        program.is_cff || program.units_per_em == 0u) {
-        return; /* CFF text outlines are a later step. */
+                                 &program) != QW_STATUS_OK) {
+        return;
     }
-    scale = op->data.text.size / (double)program.units_per_em;
+    scale = program.units_per_em != 0u
+                ? op->data.text.size / (double)program.units_per_em
+                : 0.0;
     if (color == 0u) {
         rgb[0] = ctx->fill[0];
         rgb[1] = ctx->fill[1];
@@ -597,6 +787,10 @@ static void qw_raster_text(RasterCtx *ctx, const QwPdfRenderOp *op,
         rgb[0] = (double)((color >> 16) & 0xFFu) / 255.0;
         rgb[1] = (double)((color >> 8) & 0xFFu) / 255.0;
         rgb[2] = (double)(color & 0xFFu) / 255.0;
+    }
+    if (program.is_cff) {
+        qw_raster_text_cff(ctx, op, list, &program, text, length, rgb);
+        return;
     }
     mask = (uint8_t *)calloc((size_t)ctx->width * (size_t)ctx->height, 1u);
     if (mask == NULL) return;

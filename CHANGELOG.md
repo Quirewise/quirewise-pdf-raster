@@ -1,5 +1,13 @@
 ﻿# Changelog
 
+## 0.11.0 - 2026-12-09
+
+- CFF text: when the page font is CFF, TEXT maps ASCII codes to glyph
+  names, resolves them through the CFF charset, takes the flattened
+  charstring outline and fills it with the font matrix scale. Adds a CFF
+  fixture, test and golden (15 raster fixtures).
+
+
 ## 0.10.0 - 2026-12-09
 
 - TrueType text: TEXT ops now fill glyph outlines (quadratic curves

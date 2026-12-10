@@ -16,7 +16,7 @@ be uploaded as a texture or written as PNG by a host.
   Luminosity 均参与像素混合；
 - 描边：按线宽的距离场绘制，圆头/圆角（端点覆盖）；
 - 文本：TrueType 字形轮廓填充（二次曲线扁平化、文本矩阵、cmap/hmtx），
-  CFF 轮廓暂跳过；
+  CFF 字形（ASCII 名称 → charset → 扁平化 charstring）同样填充；
 - 渐变：`SHADING_AXIAL`、`SHADING_RADIAL`（逐像素解两圆参数，含 ramp stops
   与 extend），`MESH_GOURAUD`（三角形重心坐标插值）；
 - 图像：8 位灰度/RGB/CMYK 原始样本（XObject + 内联），单位正方形 + CTM，
