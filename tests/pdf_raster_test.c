@@ -1036,6 +1036,84 @@ static void test_thumbnail(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_combo_scene(void) {
+    QwPdfViewDoc *doc = open_fixture("combo-scene.pdf");
+    QwPdfViewPageInfo info;
+    QwPdfRasterImage full;
+    QwPdfRasterImage viewport;
+    QwPdfRasterImage thumb;
+    QwPdfRasterImage truncated;
+    QwPdfRasterOptions options;
+    int x;
+    int y;
+    int mismatches = 0;
+
+    CHECK(doc != NULL, "combo fixture opens");
+    if (doc == NULL) return;
+    memset(&info, 0, sizeof(info));
+    CHECK(qw_pdf_view_page_info(doc, 0u, &info) == QW_STATUS_OK,
+          "combo page info");
+    CHECK(info.width == 160.0 && info.height == 100.0,
+          "crop box defines the page extent");
+    memset(&full, 0, sizeof(full));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &full) == QW_STATUS_OK,
+          "combo page rasterizes");
+    CHECK(full.width == 160 && full.height == 100, "full extents");
+
+    memset(&viewport, 0, sizeof(viewport));
+    qw_pdf_raster_options_init(&options);
+    options.has_viewport = 1;
+    options.viewport_x0 = 40.0;
+    options.viewport_y0 = 30.0;
+    options.viewport_x1 = 120.0;
+    options.viewport_y1 = 90.0;
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &viewport) == QW_STATUS_OK,
+          "combo viewport rasterizes");
+    CHECK(viewport.width == 80 && viewport.height == 60,
+          "viewport extents");
+    for (y = 0; y < viewport.height && mismatches == 0; ++y) {
+        for (x = 0; x < viewport.width; ++x) {
+            const uint8_t *a = pixel_at(&full, x + 20, y + 20);
+            const uint8_t *b = pixel_at(&viewport, x, y);
+            if (memcmp(a, b, 4u) != 0) {
+                ++mismatches;
+                break;
+            }
+        }
+    }
+    CHECK(mismatches == 0, "viewport equals the full-page crop");
+
+    memset(&thumb, 0, sizeof(thumb));
+    CHECK(qw_pdf_raster_thumbnail(doc, 0u, 32u, 32u, NULL, &thumb) ==
+              QW_STATUS_OK,
+          "combo thumbnail rasterizes");
+    CHECK(thumb.width == 32 && thumb.height == 20,
+          "thumbnail keeps the 16:10 aspect");
+
+    memset(&truncated, 0, sizeof(truncated));
+    qw_pdf_raster_options_init(&options);
+    options.has_viewport = 1;
+    options.viewport_x0 = 40.0;
+    options.viewport_y0 = 30.0;
+    options.viewport_x1 = 120.0;
+    options.viewport_y1 = 90.0;
+    options.max_pixels = 2000u;
+    options.allow_truncated = 1;
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &truncated) == QW_STATUS_OK,
+          "combo truncated rasterizes");
+    CHECK(truncated.width == 80 && truncated.height == 25,
+          "truncated height follows the budget");
+    CHECK(truncated.truncated == 1, "truncated flag set");
+
+    qw_pdf_raster_image_free(&full);
+    qw_pdf_raster_image_free(&viewport);
+    qw_pdf_raster_image_free(&thumb);
+    qw_pdf_raster_image_free(&truncated);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -1066,6 +1144,7 @@ int main(void) {
     test_type3_invisible();
     test_jpx_alpha();
     test_thumbnail();
+    test_combo_scene();
     test_repeated_text();
     test_text_differences();
     test_cff_text();

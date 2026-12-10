@@ -1,5 +1,14 @@
 ﻿# Changelog
 
+## 0.34.0 - 2026-12-10
+
+- R17 combination coverage: a crop-box page with an isolated transparency
+  group, a luminosity soft mask and a viewport is rendered three ways.
+  Tests assert the viewport equals the corresponding full-page crop, the
+  thumbnail keeps the 16:10 aspect, and allow_truncated stops at the
+  pixel budget (37 raster fixtures).
+
+
 ## 0.33.0 - 2026-12-10
 
 - R16 thumbnail entry point: qw_pdf_raster_thumbnail() fits a page inside
