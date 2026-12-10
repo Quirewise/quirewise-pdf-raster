@@ -62,6 +62,7 @@ typedef struct RasterCtx {
     RasterMask *mask;
     uint8_t *glyph_mask;
     size_t glyph_mask_size;
+    uint8_t *text_clip;
 } RasterCtx;
 
 
@@ -599,7 +600,7 @@ static void qw_raster_path_row_bounds(const RasterCtx *ctx,
 }
 
 static void qw_raster_text_fill(RasterCtx *ctx, const QwPdfRenderOp *op,
-                                const double rgb[3]) {
+                                const double rgb[3], int reset) {
     int min_row;
     int max_row;
     int x;
@@ -636,8 +637,75 @@ static void qw_raster_text_fill(RasterCtx *ctx, const QwPdfRenderOp *op,
             }
         }
     }
-    qw_raster_reset_path(ctx);
+    if (reset) {
+        qw_raster_reset_path(ctx);
+    }
 }
+
+
+static void qw_raster_text_clip_begin(RasterCtx *ctx) {
+    free(ctx->text_clip);
+    ctx->text_clip = (uint8_t *)calloc((size_t)ctx->width *
+                                           (size_t)ctx->height, 1u);
+}
+
+static void qw_raster_text_clip_add(RasterCtx *ctx,
+                                    const QwPdfRenderOp *op) {
+    int min_row = 0;
+    int max_row = 0;
+    int x;
+    int y;
+    if (ctx->text_clip == NULL || ctx->path_count < 2u) {
+        return;
+    }
+    qw_raster_path_row_bounds(ctx, &op->ctm, &min_row, &max_row);
+    if (min_row >= max_row) {
+        return;
+    }
+    if (ctx->glyph_mask == NULL) {
+        ctx->glyph_mask = (uint8_t *)malloc((size_t)ctx->width *
+                                            (size_t)ctx->height);
+        if (ctx->glyph_mask == NULL) {
+            return;
+        }
+        ctx->glyph_mask_size = (size_t)ctx->width * (size_t)ctx->height;
+    }
+    memset(ctx->glyph_mask + (size_t)min_row * (size_t)ctx->width, 0,
+           (size_t)(max_row - min_row) * (size_t)ctx->width);
+    if (!qw_raster_mask_path(ctx, ctx->glyph_mask, 1, &op->ctm, min_row,
+                             max_row)) {
+        return;
+    }
+    for (y = min_row; y < max_row; ++y) {
+        for (x = 0; x < ctx->width; ++x) {
+            size_t at = (size_t)y * (size_t)ctx->width + (size_t)x;
+            if (ctx->glyph_mask[at] != 0u) {
+                ctx->text_clip[at] = 255u;
+            }
+        }
+    }
+}
+
+static void qw_raster_text_clip_finish(RasterCtx *ctx) {
+    size_t i;
+    if (ctx->text_clip == NULL) {
+        return;
+    }
+    if (ctx->clip == NULL) {
+        ctx->clip = ctx->text_clip;
+        ctx->text_clip = NULL;
+        return;
+    }
+    for (i = 0u; i < (size_t)ctx->width * (size_t)ctx->height; ++i) {
+        if (ctx->text_clip[i] == 0u) {
+            ctx->clip[i] = 0u;
+        }
+    }
+    free(ctx->text_clip);
+    ctx->text_clip = NULL;
+}
+
+static void qw_raster_stroke(RasterCtx *ctx, const QwPdfRenderOp *op);
 
 static void qw_raster_text(RasterCtx *ctx, const QwPdfRenderOp *op,
                            const QwPdfDisplayList *list) {
@@ -646,7 +714,13 @@ static void qw_raster_text(RasterCtx *ctx, const QwPdfRenderOp *op,
     double size = op->data.text.size;
     double origin_x = 0.0;
     double rgb[3];
-    uint32_t color = op->data.text.color;
+    double stroke_rgb[3];
+    int mode;
+    int paint_fill;
+    int paint_stroke;
+    int want_clip;
+    double saved_width;
+    uint32_t color;
     size_t g;
 
     if (op->data.text.text_index >= list->text_count) {
@@ -658,6 +732,11 @@ static void qw_raster_text(RasterCtx *ctx, const QwPdfRenderOp *op,
         return;
     }
     font = &list->fonts[entry->font_index];
+    mode = (int)entry->mode;
+    paint_fill = mode == 0 || mode == 2 || mode == 4 || mode == 6;
+    paint_stroke = mode == 1 || mode == 2 || mode == 5 || mode == 6;
+    want_clip = mode >= 4;
+    color = op->data.text.color;
     if (color == 0u) {
         rgb[0] = ctx->fill[0];
         rgb[1] = ctx->fill[1];
@@ -666,6 +745,13 @@ static void qw_raster_text(RasterCtx *ctx, const QwPdfRenderOp *op,
         rgb[0] = (double)((color >> 16) & 0xFFu) / 255.0;
         rgb[1] = (double)((color >> 8) & 0xFFu) / 255.0;
         rgb[2] = (double)(color & 0xFFu) / 255.0;
+    }
+    stroke_rgb[0] = (double)((entry->stroke_color >> 16) & 0xFFu) / 255.0;
+    stroke_rgb[1] = (double)((entry->stroke_color >> 8) & 0xFFu) / 255.0;
+    stroke_rgb[2] = (double)(entry->stroke_color & 0xFFu) / 255.0;
+    saved_width = ctx->line_width;
+    if (want_clip) {
+        qw_raster_text_clip_begin(ctx);
     }
     for (g = 0u; g < entry->glyph_count; ++g) {
         const QwPdfRenderGlyph *glyph =
@@ -720,9 +806,24 @@ static void qw_raster_text(RasterCtx *ctx, const QwPdfRenderOp *op,
                 }
                 qw_pdf_glyph_outline_free(&outline);
             }
-            qw_raster_text_fill(ctx, op, rgb);
+            if (want_clip) {
+                qw_raster_text_clip_add(ctx, op);
+            }
+            if (paint_fill) {
+                qw_raster_text_fill(ctx, op, rgb, paint_stroke ? 0 : 1);
+            }
+            if (paint_stroke) {
+                ctx->line_width = entry->stroke_width;
+                memcpy(ctx->stroke, stroke_rgb, sizeof(stroke_rgb));
+                qw_raster_stroke(ctx, op);
+                ctx->line_width = saved_width;
+            }
+            qw_raster_reset_path(ctx);
         }
         origin_x += (double)glyph->advance / 1000.0 * size;
+    }
+    if (want_clip) {
+        qw_raster_text_clip_finish(ctx);
     }
 }
 

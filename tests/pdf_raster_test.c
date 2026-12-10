@@ -789,6 +789,39 @@ static void test_annotation_appearance(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_text_render_modes(void) {
+    QwPdfViewDoc *doc = open_fixture("text-modes.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    int red = 0;
+    int black = 0;
+    int blue = 0;
+    int x;
+    int y;
+
+    CHECK(doc != NULL, "text modes fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "text modes page rasterizes");
+    for (y = 0; y < image.height; ++y) {
+        for (x = 0; x < image.width; ++x) {
+            const uint8_t *p = pixel_at(&image, x, y);
+            if (p[0] > 150 && p[1] < 100) ++red;
+            if (p[0] < 100 && p[1] < 100 && p[2] < 100) ++black;
+            if (p[2] > 150 && p[0] < 100) ++blue;
+        }
+    }
+    CHECK(red > 40, "stroked text paints red outlines");
+    CHECK(black > 40, "filled text paints black");
+
+    CHECK(blue > 20 && blue < 70 * 60, "clip text limits the blue rect");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -809,6 +842,7 @@ int main(void) {
     test_text();
     test_form_text();
     test_annotation_appearance();
+    test_text_render_modes();
     test_type3_text();
     test_repeated_text();
     test_text_differences();

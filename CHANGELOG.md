@@ -1,5 +1,13 @@
 ﻿# Changelog
 
+## 0.26.0 - 2026-12-10
+
+- Text rendering modes: fill (0/4), stroke (1/5), fill+stroke (2/6),
+  invisible (3) and clip (4/5/6/7). Clip modes accumulate a union mask
+  over the glyphs and intersect the current clip once (coverage 255).
+  Adds a text-modes fixture, test and golden (28 raster fixtures).
+
+
 ## 0.25.0 - 2026-12-10
 
 - Annotation appearance coverage: adds an /AP fixture with a red border and
