@@ -60,6 +60,12 @@ typedef struct RasterCtx {
     const QwPdfViewDoc *doc;
     size_t page_index;
     RasterMask *mask;
+    struct RasterFontSlot {
+        char name[64];
+        QwPdfViewFontProgram program;
+        int valid;
+    } fonts[8];
+    size_t font_count;
 } RasterCtx;
 
 
@@ -674,6 +680,31 @@ static int qw_raster_cff_name(uint32_t codepoint, char *out, size_t cap) {
     return 0;
 }
 
+
+static const QwPdfViewFontProgram *qw_raster_font(RasterCtx *ctx,
+                                                  const char *font_name) {
+    size_t i;
+    struct RasterFontSlot *slot;
+    for (i = 0u; i < ctx->font_count; ++i) {
+        if (strcmp(ctx->fonts[i].name, font_name) == 0) {
+            return &ctx->fonts[i].program;
+        }
+    }
+    if (ctx->font_count == sizeof(ctx->fonts) / sizeof(ctx->fonts[0])) {
+        /* More fonts than slots: reuse slot 0 (still correct, just uncached). */
+        slot = &ctx->fonts[0];
+    } else {
+        slot = &ctx->fonts[ctx->font_count++];
+    }
+    memset(slot, 0, sizeof(*slot));
+    snprintf(slot->name, sizeof(slot->name), "%.63s", font_name);
+    if (qw_pdf_view_font_program(ctx->doc, ctx->page_index, font_name,
+                                 &slot->program) != QW_STATUS_OK) {
+        return NULL;
+    }
+    return &slot->program;
+}
+
 static void qw_raster_text_cff(RasterCtx *ctx, const QwPdfRenderOp *op,
                                const QwPdfDisplayList *list,
                                const QwPdfViewFontProgram *program,
@@ -915,7 +946,6 @@ static void qw_raster_text_type0(RasterCtx *ctx, const QwPdfRenderOp *op,
 static void qw_raster_text(RasterCtx *ctx, const QwPdfRenderOp *op,
                            const QwPdfDisplayList *list) {
     const QwPdfRenderTextEntry *entry;
-    QwPdfViewFontProgram program;
     const char *font_name;
     const uint8_t *text;
     size_t length;
@@ -926,6 +956,7 @@ static void qw_raster_text(RasterCtx *ctx, const QwPdfRenderOp *op,
     uint32_t color = op->data.text.color;
     uint8_t *mask;
     char name_buffer[128];
+    const QwPdfViewFontProgram *program;
     int x;
     int y;
 
@@ -949,13 +980,12 @@ static void qw_raster_text(RasterCtx *ctx, const QwPdfRenderOp *op,
     }
     text = (const uint8_t *)list->strings + entry->offset;
     length = entry->length;
-    memset(&program, 0, sizeof(program));
-    if (qw_pdf_view_font_program(ctx->doc, ctx->page_index, font_name,
-                                 &program) != QW_STATUS_OK) {
+    program = qw_raster_font(ctx, font_name);
+    if (program == NULL) {
         return;
     }
-    scale = program.units_per_em != 0u
-                ? op->data.text.size / (double)program.units_per_em
+    scale = program->units_per_em != 0u
+                ? op->data.text.size / (double)program->units_per_em
                 : 0.0;
     {
         int is_type0 = 0;
@@ -981,11 +1011,11 @@ static void qw_raster_text(RasterCtx *ctx, const QwPdfRenderOp *op,
                     rgb0[1] = (double)((color >> 8) & 0xFFu) / 255.0;
                     rgb0[2] = (double)(color & 0xFFu) / 255.0;
                 }
-                if (program.is_cff) {
-                    qw_raster_text_type0_cff(ctx, op, &program, raw,
+                if (program->is_cff) {
+                    qw_raster_text_type0_cff(ctx, op, program, raw,
                                              raw_length, rgb0, font_name);
                 } else {
-                    qw_raster_text_type0(ctx, op, &program, raw, raw_length,
+                    qw_raster_text_type0(ctx, op, program, raw, raw_length,
                                          rgb0, font_name);
                 }
                 return;
@@ -1002,8 +1032,8 @@ static void qw_raster_text(RasterCtx *ctx, const QwPdfRenderOp *op,
         rgb[1] = (double)((color >> 8) & 0xFFu) / 255.0;
         rgb[2] = (double)(color & 0xFFu) / 255.0;
     }
-    if (program.is_cff) {
-        qw_raster_text_cff(ctx, op, list, &program, font_name, text,
+    if (program->is_cff) {
+        qw_raster_text_cff(ctx, op, list, program, font_name, text,
                            length, rgb);
         return;
     }
@@ -1031,9 +1061,9 @@ static void qw_raster_text(RasterCtx *ctx, const QwPdfRenderOp *op,
                                          codepoint, &unicode) != QW_STATUS_OK) {
                 unicode = codepoint;
             }
-            gid = qw_pdf_glyph_gid_for_code(program.data, program.size, unicode);
+            gid = qw_pdf_glyph_gid_for_code(program->data, program->size, unicode);
             if (gid == 0u && unicode != codepoint) {
-                gid = qw_pdf_glyph_gid_for_code(program.data, program.size,
+                gid = qw_pdf_glyph_gid_for_code(program->data, program->size,
                                                 codepoint);
             }
         }
@@ -1042,7 +1072,7 @@ static void qw_raster_text(RasterCtx *ctx, const QwPdfRenderOp *op,
             continue;
         }
         memset(&outline, 0, sizeof(outline));
-        if (qw_pdf_glyph_outline(program.data, program.size, gid, &outline)) {
+        if (qw_pdf_glyph_outline(program->data, program->size, gid, &outline)) {
             size_t contour;
             size_t first = 0u;
             for (contour = 0u; contour < outline.contour_count; ++contour) {
@@ -1069,8 +1099,8 @@ static void qw_raster_text(RasterCtx *ctx, const QwPdfRenderOp *op,
             uint16_t advance = 0u;
             if (qw_pdf_view_font_advance(ctx->doc, ctx->page_index, font_name,
                                          codepoint, &advance) != QW_STATUS_OK) {
-                advance = qw_pdf_glyph_advance_1000(program.data,
-                                                    program.size, gid);
+                advance = qw_pdf_glyph_advance_1000(program->data,
+                                                    program->size, gid);
             }
             origin_x += (double)advance / 1000.0 * op->data.text.size;
         }

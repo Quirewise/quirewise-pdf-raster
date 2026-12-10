@@ -1,5 +1,14 @@
 ﻿# Changelog
 
+## 0.20.0 - 2026-12-10
+
+- Performance: page fonts are fetched once per page (cached decoded
+  FontFile programs, up to 8 fonts, with slot reuse beyond that). A 400
+  text-run TrueType page drops from ~540 ms to ~20 ms (warm) on the
+  development machine, with unchanged output. Adds a repeated-text
+  fixture, test and golden (21 raster fixtures).
+
+
 ## 0.19.0 - 2026-12-10
 
 - Image /SMask is sampled together with the image and scales coverage, so

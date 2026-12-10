@@ -617,6 +617,50 @@ static void test_image_smask(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_repeated_text(void) {
+    QwPdfViewDoc *doc = open_fixture("text-repeated.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    size_t i;
+    size_t dark = 0u;
+    int columns = 0;
+    int column;
+
+    CHECK(doc != NULL, "repeated fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "repeated page rasterizes");
+    CHECK(image.ops_skipped == 0u, "repeated text ops are applied");
+    for (i = 0u; i < (size_t)image.width * (size_t)image.height; ++i) {
+        const uint8_t *p = image.pixels + i * 4u;
+        if (p[0] < 80u && p[1] < 80u && p[2] < 80u) {
+            ++dark;
+        }
+    }
+    CHECK(dark > 60u, "all five glyphs are drawn");
+    for (column = 0; column < 5; ++column) {
+        int y;
+        int found = 0;
+        for (y = 0; y < image.height && !found; ++y) {
+            int x;
+            for (x = 8 + column * 18; x < 26 + column * 18; ++x) {
+                const uint8_t *p = pixel_at(&image, x, y);
+                if (p[0] < 80u && p[1] < 80u && p[2] < 80u) {
+                    found = 1;
+                    break;
+                }
+            }
+        }
+        columns += found;
+    }
+    CHECK(columns == 5, "each text run is positioned independently");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -634,6 +678,7 @@ int main(void) {
     test_alpha();
     test_blend_mode();
     test_text();
+    test_repeated_text();
     test_text_differences();
     test_cff_text();
     test_type0_text();
