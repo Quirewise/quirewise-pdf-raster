@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 0.25.0 - 2026-12-10
+
+- Annotation appearance coverage: adds an /AP fixture with a red border and
+  embedded-font text; test and golden verify the appearance pipeline and
+  its /BBox clip (27 raster fixtures).
+
+
 ## 0.24.0 - 2026-12-10
 
 - Text drawing consumes the display-list font and glyph tables: one code

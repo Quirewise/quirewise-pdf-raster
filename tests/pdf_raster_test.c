@@ -756,6 +756,39 @@ static void test_form_text(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_annotation_appearance(void) {
+    QwPdfViewDoc *doc = open_fixture("annot-appearance.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    const uint8_t *border;
+    const uint8_t *text;
+
+    CHECK(doc != NULL, "annotation fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "annotation page rasterizes");
+    CHECK(image.ops_skipped == 0u, "annotation appearance ops are applied");
+    border = pixel_at(&image, 10, 25);
+    CHECK(border[0] > 150 && border[1] < 80, "annotation border is red");
+    {
+        int dark = 0;
+        int x;
+        int y;
+        for (y = 20; y < 49; ++y) {
+            for (x = 10; x < 49; ++x) {
+                const uint8_t *p = pixel_at(&image, x, y);
+                if (p[0] < 120 && p[1] < 120 && p[2] < 120) ++dark;
+            }
+        }
+        CHECK(dark > 5, "annotation text is drawn");
+    }
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -775,6 +808,7 @@ int main(void) {
     test_blend_mode();
     test_text();
     test_form_text();
+    test_annotation_appearance();
     test_type3_text();
     test_repeated_text();
     test_text_differences();
