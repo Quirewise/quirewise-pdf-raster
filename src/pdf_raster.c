@@ -1299,8 +1299,28 @@ static void qw_raster_image(RasterCtx *ctx, const QwPdfRenderOp *op,
                     rgb[1] = (1.0 - m) * (1.0 - k);
                     rgb[2] = (1.0 - yy) * (1.0 - k);
                 }
-                qw_raster_blend(ctx, x, y, rgb,
-                                (int)(255.0 * ctx->fill_alpha));
+                {
+                    int coverage = (int)(255.0 * ctx->fill_alpha);
+                    if (entry->mask != NULL && entry->mask_width > 0u &&
+                        entry->mask_height > 0u) {
+                        size_t mask_column = (size_t)(
+                            s * (double)entry->mask_width);
+                        size_t mask_row = (size_t)(
+                            t * (double)entry->mask_height);
+                        if (mask_column >= entry->mask_width) {
+                            mask_column = entry->mask_width - 1u;
+                        }
+                        if (mask_row >= entry->mask_height) {
+                            mask_row = entry->mask_height - 1u;
+                        }
+                        coverage = coverage *
+                                   (int)entry->mask[mask_row *
+                                                        entry->mask_width +
+                                                    mask_column] /
+                                   255;
+                    }
+                    qw_raster_blend(ctx, x, y, rgb, coverage);
+                }
             }
         }
     }

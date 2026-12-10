@@ -594,6 +594,29 @@ static void test_type0_cff_text(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_image_smask(void) {
+    QwPdfViewDoc *doc = open_fixture("image-smask.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    const uint8_t *left;
+    const uint8_t *right;
+
+    CHECK(doc != NULL, "image smask fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "image smask page rasterizes");
+    CHECK(image.ops_skipped == 0u, "image smask op is applied");
+    left = pixel_at(&image, 2, 4);
+    right = pixel_at(&image, 12, 4);
+    CHECK(is_white(left), "zero mask hides the left half");
+    CHECK(right[2] > 200 && right[0] < 80, "opaque mask shows the right half");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -603,6 +626,7 @@ int main(void) {
     test_budget_and_scale();
     test_locked();
     test_image();
+    test_image_smask();
     test_jpeg_image();
     test_jp2_image();
     test_stroke();

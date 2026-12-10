@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 0.19.0 - 2026-12-10
+
+- Image /SMask is sampled together with the image and scales coverage, so
+  masked images no longer paint their transparent areas. Adds an image
+  mask fixture, test and golden (20 raster fixtures).
+
+
 ## 0.18.0 - 2026-12-10
 
 - Type0 + CFF: CIDFontType0C descendants resolve two-byte codes through
