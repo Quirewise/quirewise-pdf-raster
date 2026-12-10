@@ -1003,6 +1003,39 @@ static void test_jpx_alpha(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_thumbnail(void) {
+    QwPdfViewDoc *doc = open_fixture("fill-rect.pdf");
+    QwPdfViewPageInfo info;
+    QwPdfRasterImage thumb;
+    QwPdfRasterImage full;
+    QwPdfRasterOptions options;
+
+    CHECK(doc != NULL, "thumbnail fixture opens");
+    if (doc == NULL) return;
+    memset(&info, 0, sizeof(info));
+    CHECK(qw_pdf_view_page_info(doc, 0u, &info) == QW_STATUS_OK,
+          "page info available");
+    memset(&thumb, 0, sizeof(thumb));
+    CHECK(qw_pdf_raster_thumbnail(doc, 0u, 10u, 10u, NULL, &thumb) ==
+              QW_STATUS_OK,
+          "thumbnail rasterizes");
+    CHECK(thumb.width <= 10 && thumb.height <= 10, "thumbnail fits the box");
+    CHECK(thumb.width >= 8 && thumb.height >= 3, "thumbnail keeps the aspect");
+    qw_pdf_raster_image_free(&thumb);
+
+    memset(&full, 0, sizeof(full));
+    memset(&options, 0, sizeof(options));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_thumbnail(doc, 0u, 2000u, 2000u, &options, &full) ==
+              QW_STATUS_OK,
+          "large box rasterizes");
+    CHECK(full.width == (int)ceil(info.width), "thumbnail does not upscale");
+    CHECK(full.height == (int)ceil(info.height), "thumbnail height matches");
+    qw_pdf_raster_image_free(&full);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -1032,6 +1065,7 @@ int main(void) {
     test_type3_text();
     test_type3_invisible();
     test_jpx_alpha();
+    test_thumbnail();
     test_repeated_text();
     test_text_differences();
     test_cff_text();

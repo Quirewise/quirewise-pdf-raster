@@ -20,7 +20,7 @@
 extern "C" {
 #endif
 
-#define QUIREWISE_PDF_RASTER_ABI_VERSION 2u
+#define QUIREWISE_PDF_RASTER_ABI_VERSION 3u
 
 typedef struct QwPdfRasterOptions {
     size_t struct_size;     /* sizeof(QwPdfRasterOptions) */
@@ -61,6 +61,17 @@ QW_API QwStatus qw_pdf_raster_options_init(QwPdfRasterOptions *options);
  * applied) defines the extent, scaled by options->scale. Locked documents report
  * ERR_SECURITY. Release with qw_pdf_raster_image_free().
  */
+/*
+ * Renders a thumbnail that fits within max_width x max_height device pixels.
+ * The page is never upscaled beyond options->scale (default 1). Values below 1
+ * are rejected. Release with qw_pdf_raster_image_free().
+ */
+QW_API QwStatus qw_pdf_raster_thumbnail(const struct QwPdfViewDoc *doc,
+                                        size_t index, uint32_t max_width,
+                                        uint32_t max_height,
+                                        const QwPdfRasterOptions *options,
+                                        QwPdfRasterImage *out_image);
+
 QW_API QwStatus qw_pdf_raster_page(const struct QwPdfViewDoc *doc, size_t index,
                                    const QwPdfRasterOptions *options,
                                    QwPdfRasterImage *out_image);

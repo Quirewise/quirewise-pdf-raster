@@ -35,6 +35,11 @@ be uploaded as a texture or written as PNG by a host.
 暂不支持（计入 `ops_skipped`）：文本、图像（XObject/内联）、描边、径向渐变、
 网格阴影、透明组。
 
+## 缩略图
+
+`qw_pdf_raster_thumbnail(doc, page, max_w, max_h, options, &image)` 按最大边
+等比缩放，不放大超过 `options->scale`；其余选项（背景、视口、预算）照常生效。
+
 ## 用法
 
 ```c

@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 0.33.0 - 2026-12-10
+
+- R16 thumbnail entry point: qw_pdf_raster_thumbnail() fits a page inside
+  max_width x max_height device pixels, never upscaling beyond the
+  configured scale (ABI 3). Test covers a 10x10 box and a large box.
+
+
 ## 0.32.0 - 2026-12-10
 
 - JP2 alpha: RGBA32 JPX images sample their alpha byte into coverage, so
