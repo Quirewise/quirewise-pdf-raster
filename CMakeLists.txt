@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(QuirewisePdfRaster VERSION 0.55.0 LANGUAGES C)
+project(QuirewisePdfRaster VERSION 0.56.0 LANGUAGES C)
 
 # Quirewise PDF raster: RGBA8 consumer of the render display list (v1 subset).
 
@@ -137,6 +137,19 @@ if(BUILD_TESTING)
     else()
         target_compile_options(quirewise_pdf_raster_test PRIVATE -Wall -Wextra)
     endif()
+    add_executable(quirewise_pdf_raster_fuzz_smoke tests/pdf_raster_fuzz_smoke.c)
+    target_compile_features(quirewise_pdf_raster_fuzz_smoke PRIVATE c_std_11)
+    target_link_libraries(quirewise_pdf_raster_fuzz_smoke PRIVATE Quirewise::PdfRaster)
+    if(MSVC)
+        target_compile_options(quirewise_pdf_raster_fuzz_smoke PRIVATE /W4)
+    else()
+        target_compile_options(quirewise_pdf_raster_fuzz_smoke PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME quirewise_pdf_raster_fuzz_smoke
+        COMMAND quirewise_pdf_raster_fuzz_smoke)
+    set_tests_properties(quirewise_pdf_raster_fuzz_smoke PROPERTIES
+        ENVIRONMENT "QW_PDF_RASTER_FUZZ_DATA_DIR=${CMAKE_CURRENT_SOURCE_DIR}/tests/data/pdf")
+
     add_test(NAME quirewise_pdf_raster_test COMMAND quirewise_pdf_raster_test)
     set_tests_properties(quirewise_pdf_raster_test PROPERTIES
         ENVIRONMENT "QW_PDF_RASTER_DATA_DIR=${CMAKE_CURRENT_SOURCE_DIR}/tests/data/pdf")

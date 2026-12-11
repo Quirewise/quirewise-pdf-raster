@@ -1,5 +1,13 @@
 ﻿# Changelog
 
+## 0.56.0 - 2026-12-11
+
+- Deterministic mutation fuzz smoke test (pdf_raster_fuzz_smoke): 60 runs
+  per seed for alpha-fill/bezier-circle/image-icc-mab, driving open,
+  bounded rasterization and thumbnailing. Passes after the view-side
+  image-size guard (0.58.0); counts are printed per seed.
+
+
 ## 0.55.0 - 2026-12-11
 
 - ICC mBA A-curve fixture: the inverted input tables swap the CMYK 0/255
