@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 0.40.0 - 2026-12-11
+
+- OCG coverage.
+
+- Adds an ocg-hidden fixture: an OFF layer is not painted while the rest of
+  the page still renders (45 raster fixtures).
+
 ## 0.39.0 - 2026-12-11
 
 - Image /Decode and mirroring.

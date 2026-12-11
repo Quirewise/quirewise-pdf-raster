@@ -1266,6 +1266,29 @@ static void test_image_decode_flip(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_ocg_hidden(void) {
+    QwPdfViewDoc *doc = open_fixture("ocg-hidden.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    const uint8_t *hidden;
+    const uint8_t *visible;
+
+    CHECK(doc != NULL, "ocg fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "ocg page rasterizes");
+    CHECK(image.ops_skipped == 0u, "ocg content is filtered at render time");
+    hidden = pixel_at(&image, 10, 30);
+    visible = pixel_at(&image, 70, 30);
+    CHECK(is_white(hidden), "OFF layer is hidden");
+    CHECK(visible[2] > 200 && visible[0] < 60, "ON content still paints");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -1297,6 +1320,7 @@ int main(void) {
     test_jpx_alpha();
     test_jpx_alpha_smask();
     test_image_decode_flip();
+    test_ocg_hidden();
     test_thumbnail();
     test_combo_scene();
     test_annotation_types();
