@@ -1493,6 +1493,29 @@ static void test_icc_mft1(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_icc_mab(void) {
+    QwPdfViewDoc *doc = open_fixture("image-icc-mab.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    const uint8_t *white;
+    const uint8_t *black;
+    CHECK(doc != NULL, "icc mab fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "icc mab page rasterizes");
+    white = pixel_at(&image, 30, 30);
+    black = pixel_at(&image, 70, 30);
+    CHECK(white[0] >= 250 && white[1] >= 250 && white[2] >= 200,
+          "mAB white corner stays white");
+    CHECK(black[0] < 20 && black[1] < 20 && black[2] < 20,
+          "mAB black corner stays black");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -1534,6 +1557,7 @@ int main(void) {
     test_icc_lab();
     test_calgray();
     test_icc_mft1();
+    test_icc_mab();
     test_thumbnail();
     test_combo_scene();
     test_annotation_types();
