@@ -1363,6 +1363,25 @@ static void test_lab_image(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_icc_cmyk(void) {
+    QwPdfViewDoc *doc = open_fixture("image-icc-cmyk.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    CHECK(doc != NULL, "icc cmyk fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "icc cmyk page rasterizes");
+    CHECK(is_white(pixel_at(&image, 30, 30)), "CMYK 0 maps to white");
+    CHECK(pixel_at(&image, 70, 30)[0] < 40 && pixel_at(&image, 70, 30)[1] < 40 &&
+              pixel_at(&image, 70, 30)[2] < 40,
+          "CMYK 255 maps to black through the CLUT");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -1398,6 +1417,7 @@ int main(void) {
     test_ocg_objects();
     test_ocg_softmask_pattern();
     test_lab_image();
+    test_icc_cmyk();
     test_thumbnail();
     test_combo_scene();
     test_annotation_types();
