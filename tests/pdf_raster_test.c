@@ -1608,6 +1608,29 @@ static void test_icc_rgb_mab(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_icc_mba_acurve(void) {
+    QwPdfViewDoc *doc = open_fixture("image-icc-mba-acurve.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    const uint8_t *left;
+    const uint8_t *right;
+    CHECK(doc != NULL, "icc mba acurve fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "icc mba acurve page rasterizes");
+    left = pixel_at(&image, 30, 30);
+    right = pixel_at(&image, 70, 30);
+    CHECK(left[0] < 20 && left[1] < 20 && left[2] < 20,
+          "mBA A curves invert CMYK 0 to the black corner");
+    CHECK(right[0] < 20 && right[1] > 200 && right[2] < 20,
+          "mBA A curves invert CMYK 255 to the green corner");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -1652,6 +1675,7 @@ int main(void) {
     test_icc_mab();
     test_icc_mba();
     test_icc_mab_acurve();
+    test_icc_mba_acurve();
     test_icc_rgb_mab();
     test_icc_mab_mcurve();
     test_thumbnail();

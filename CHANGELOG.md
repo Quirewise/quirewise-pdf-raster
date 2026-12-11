@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 0.55.0 - 2026-12-11
+
+- ICC mBA A-curve fixture: the inverted input tables swap the CMYK 0/255
+  corners (black/green), proving the lut8Type input-curve path
+  (61 raster fixtures).
+
+
 ## 0.54.0 - 2026-12-11
 
 - ICC RGB mAB fixture: white maps to black through the CLUT and the 3x3
