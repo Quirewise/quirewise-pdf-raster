@@ -1215,6 +1215,35 @@ static void test_annotated_rotation(void) {
     qw_pdf_view_close(rot_doc);
 }
 
+
+static void test_jpx_alpha_smask(void) {
+    QwPdfViewDoc *doc = open_fixture("image-jpx-alpha-smask.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    const uint8_t *tl;
+    const uint8_t *tr;
+    const uint8_t *bl;
+    const uint8_t *br;
+
+    CHECK(doc != NULL, "jpx alpha smask fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "jpx alpha smask page rasterizes");
+    tl = pixel_at(&image, 20, 30);
+    tr = pixel_at(&image, 65, 30);
+    bl = pixel_at(&image, 20, 85);
+    br = pixel_at(&image, 65, 85);
+    CHECK(tl[0] > 200 && tl[1] > 190, "alpha and mask combine on the red half");
+    CHECK(bl[0] > 200 && bl[1] > 100 && bl[1] < 160, "opaque red is halved");
+    CHECK(tr[0] > 190 && tr[1] == tr[0], "translucent black turns light grey");
+    CHECK(br[0] > 100 && br[0] < 160 && br[1] == br[0],
+          "translucent black with mask turns mid grey");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -1244,6 +1273,7 @@ int main(void) {
     test_type3_text();
     test_type3_invisible();
     test_jpx_alpha();
+    test_jpx_alpha_smask();
     test_thumbnail();
     test_combo_scene();
     test_annotation_types();

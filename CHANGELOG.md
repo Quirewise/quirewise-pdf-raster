@@ -1,5 +1,13 @@
 ﻿# Changelog
 
+## 0.38.0 - 2026-12-11
+
+- JP2 alpha with /SMask: an RGBA JPX image whose stream also carries a
+  soft mask combines both alphas in the render path. Adds a fixture whose
+  quadrants cover opaque/translucent x masked/unmasked (43 raster
+  fixtures). /Decode and flip remain extraction-side only for now.
+
+
 ## 0.37.0 - 2026-12-11
 
 - R5 text layer coverage: text-lines fixture asserts combined text runs plus
