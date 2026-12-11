@@ -1,5 +1,10 @@
 ﻿# Changelog
 
+## 0.46.0 - 2026-12-11
+
+- CalRGB coverage: image-calrgb checks a saturated red stays red and neutral 128 becomes 188 (52 raster fixtures).
+
+
 ## 0.45.0 - 2026-12-11
 
 - ICC gray coverage: image-icc-gray maps 0 to black, 128 to ~187 and 255 to white through a gamma-1 kTRC (51 raster fixtures).

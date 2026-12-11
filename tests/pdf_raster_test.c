@@ -1403,6 +1403,29 @@ static void test_icc_gray(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_calrgb(void) {
+    QwPdfViewDoc *doc = open_fixture("image-calrgb.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    const uint8_t *red;
+    const uint8_t *grey;
+    CHECK(doc != NULL, "calrgb fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "calrgb page rasterizes");
+    red = pixel_at(&image, 20, 25);
+    grey = pixel_at(&image, 70, 25);
+    CHECK(red[0] > 240 && red[1] < 20 && red[2] < 100,
+          "CalRGB red stays saturated");
+    CHECK(grey[0] > 175 && grey[0] < 200 && grey[1] == grey[0] &&
+              grey[2] == grey[0], "CalRGB neutral lifts to ~188");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -1440,6 +1463,7 @@ int main(void) {
     test_lab_image();
     test_icc_cmyk();
     test_icc_gray();
+    test_calrgb();
     test_thumbnail();
     test_combo_scene();
     test_annotation_types();
