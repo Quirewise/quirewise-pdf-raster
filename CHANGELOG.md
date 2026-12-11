@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 0.51.0 - 2026-12-11
+
+- ICC mBA coverage: image-icc-mba maps the white CLUT corner to white
+  and the rest to black through a lut8Type CMYK profile (57 raster
+  fixtures).
+
+
 ## 0.50.0 - 2026-12-11
 
 - ICC mAB coverage: image-icc-mab maps the white CLUT corner to white
