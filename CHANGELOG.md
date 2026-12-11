@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 0.42.0 - 2026-12-11
+
+- OCG inside soft-mask groups and tiling patterns: hidden BDC content is
+  suppressed there too. Adds ocg-softmask and ocg-pattern fixtures
+  (48 raster fixtures).
+
+
 ## 0.41.0 - 2026-12-11
 
 - OCG object coverage.

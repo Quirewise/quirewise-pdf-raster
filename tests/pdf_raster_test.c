@@ -1311,6 +1311,35 @@ static void test_ocg_objects(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_ocg_softmask_pattern(void) {
+    QwPdfViewDoc *mask_doc = open_fixture("ocg-softmask.pdf");
+    QwPdfViewDoc *pattern_doc = open_fixture("ocg-pattern.pdf");
+    QwPdfRasterImage mask;
+    QwPdfRasterImage pattern;
+    QwPdfRasterOptions options;
+
+    CHECK(mask_doc != NULL && pattern_doc != NULL, "ocg mask/pattern fixtures");
+    if (mask_doc == NULL || pattern_doc == NULL) return;
+    memset(&mask, 0, sizeof(mask));
+    memset(&pattern, 0, sizeof(pattern));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(mask_doc, 0u, &options, &mask) == QW_STATUS_OK,
+          "soft-mask group rasterizes");
+    CHECK(pixel_at(&mask, 10, 30)[0] > 200 && pixel_at(&mask, 10, 30)[1] < 60,
+          "hidden mask content leaves the mask opaque");
+    CHECK(qw_pdf_raster_page(pattern_doc, 0u, &options, &pattern) ==
+              QW_STATUS_OK,
+          "pattern rasterizes");
+    CHECK(pixel_at(&pattern, 10, 30)[0] > 200 &&
+              pixel_at(&pattern, 10, 30)[2] < 60,
+          "hidden tile content is skipped");
+    qw_pdf_raster_image_free(&mask);
+    qw_pdf_raster_image_free(&pattern);
+    qw_pdf_view_close(mask_doc);
+    qw_pdf_view_close(pattern_doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -1344,6 +1373,7 @@ int main(void) {
     test_image_decode_flip();
     test_ocg_hidden();
     test_ocg_objects();
+    test_ocg_softmask_pattern();
     test_thumbnail();
     test_combo_scene();
     test_annotation_types();
