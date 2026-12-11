@@ -22,8 +22,11 @@ jobs:
 
       - name: Install build tools
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ninja-build
+          # Ubuntu images occasionally serve a broken third-party apt repo
+          # (403 on packages.microsoft.com). Ninja from pip is a reliable
+          # fallback and lands on PATH for the hosted toolcache Python.
+          sudo apt-get update || true
+          sudo apt-get install -y ninja-build || python -m pip install ninja
 
       - name: Checkout workspace dependencies
         run: |
