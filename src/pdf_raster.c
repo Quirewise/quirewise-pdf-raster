@@ -1037,6 +1037,8 @@ static void qw_raster_image(RasterCtx *ctx, const QwPdfRenderOp *op,
                 row = (size_t)(t * (double)sample_height);
                 if (column >= sample_width) column = sample_width - 1u;
                 if (row >= sample_height) row = sample_height - 1u;
+                if (entry->flip_x) column = sample_width - 1u - column;
+                if (entry->flip_y) row = sample_height - 1u - row;
                 offset = (row * sample_width + column) * components;
                 sample = samples + offset;
                 if (components == 1u) {
@@ -1055,6 +1057,18 @@ static void qw_raster_image(RasterCtx *ctx, const QwPdfRenderOp *op,
                     rgb[0] = (1.0 - c) * (1.0 - k);
                     rgb[1] = (1.0 - m) * (1.0 - k);
                     rgb[2] = (1.0 - yy) * (1.0 - k);
+                }
+                if (entry->has_decode) {
+                    size_t channel;
+                    for (channel = 0u; channel < 3u; ++channel) {
+                        size_t pair = components == 1u ? 0u : channel * 2u;
+                        double low = entry->decode[pair];
+                        double high = entry->decode[pair + 1u];
+                        double value = low + (high - low) * rgb[channel];
+                        if (value < 0.0) value = 0.0;
+                        if (value > 1.0) value = 1.0;
+                        rgb[channel] = value;
+                    }
                 }
                 {
                     int coverage = (int)(255.0 * ctx->fill_alpha);

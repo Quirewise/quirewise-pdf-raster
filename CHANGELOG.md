@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 0.39.0 - 2026-12-11
+
+- Image /Decode and mirroring.
+
+- Sampling applies entry->decode per component and mirrors x/y for negative
+  placement CTMs. Adds an image-decode-flip fixture (44 raster fixtures).
+
 ## 0.38.0 - 2026-12-11
 
 - JP2 alpha with /SMask: an RGBA JPX image whose stream also carries a

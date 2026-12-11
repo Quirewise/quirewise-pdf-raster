@@ -1244,6 +1244,28 @@ static void test_jpx_alpha_smask(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_image_decode_flip(void) {
+    QwPdfViewDoc *doc = open_fixture("image-decode-flip.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    const uint8_t *left;
+    const uint8_t *right;
+
+    CHECK(doc != NULL, "decode/flip fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "decode/flip page rasterizes");
+    left = pixel_at(&image, 15, 30);
+    right = pixel_at(&image, 45, 30);
+    CHECK(left[0] < 60 && left[2] > 200, "decode plus mirror maps red to blue");
+    CHECK(right[0] > 200 && right[2] < 60, "decode plus mirror maps blue to red");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -1274,6 +1296,7 @@ int main(void) {
     test_type3_invisible();
     test_jpx_alpha();
     test_jpx_alpha_smask();
+    test_image_decode_flip();
     test_thumbnail();
     test_combo_scene();
     test_annotation_types();

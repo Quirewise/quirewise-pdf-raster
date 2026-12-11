@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(QuirewisePdfRaster VERSION 0.38.0 LANGUAGES C)
+project(QuirewisePdfRaster VERSION 0.39.0 LANGUAGES C)
 
 # Quirewise PDF raster: RGBA8 consumer of the render display list (v1 subset).
 
