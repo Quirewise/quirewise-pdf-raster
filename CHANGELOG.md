@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 0.41.0 - 2026-12-11
+
+- OCG object coverage.
+
+- Adds an ocg-objects fixture: an OFF image XObject is skipped while the
+  visible one paints (46 raster fixtures).
+
 ## 0.40.0 - 2026-12-11
 
 - OCG coverage.
