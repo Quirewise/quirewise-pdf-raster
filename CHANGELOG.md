@@ -1,5 +1,11 @@
 ﻿# Changelog
 
+## 0.54.0 - 2026-12-11
+
+- ICC RGB mAB fixture: white maps to black through the CLUT and the 3x3
+  matrix rotates the green PCS corner into red (60 raster fixtures).
+
+
 ## 0.52.0 - 2026-12-11
 
 - ICC mAB/mBA fixtures now use a green CLUT corner (proving the colour
