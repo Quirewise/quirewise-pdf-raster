@@ -1340,6 +1340,29 @@ static void test_ocg_softmask_pattern(void) {
     qw_pdf_view_close(pattern_doc);
 }
 
+
+static void test_lab_image(void) {
+    QwPdfViewDoc *doc = open_fixture("image-lab.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    const uint8_t *left;
+    const uint8_t *right;
+    CHECK(doc != NULL, "lab image fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "lab image rasterizes");
+    left = pixel_at(&image, 30, 30);
+    right = pixel_at(&image, 70, 30);
+    CHECK(left[0] >= 112 && left[0] <= 126 && left[1] == left[0] &&
+              left[2] == left[0], "neutral Lab 50 becomes mid grey");
+    CHECK(right[0] == 255 && right[1] == 255 && right[2] == 255,
+          "Lab 100 becomes white");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -1374,6 +1397,7 @@ int main(void) {
     test_ocg_hidden();
     test_ocg_objects();
     test_ocg_softmask_pattern();
+    test_lab_image();
     test_thumbnail();
     test_combo_scene();
     test_annotation_types();

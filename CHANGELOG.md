@@ -1,5 +1,11 @@
 ﻿# Changelog
 
+## 0.43.0 - 2026-12-11
+
+- Lab colour space coverage: neutral L=50 renders as mid grey and L=100
+  as white via the image-lab fixture (49 raster fixtures).
+
+
 ## 0.42.0 - 2026-12-11
 
 - OCG inside soft-mask groups and tiling patterns: hidden BDC content is
