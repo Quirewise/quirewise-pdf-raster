@@ -1,5 +1,11 @@
 ﻿# Changelog
 
+## 0.47.0 - 2026-12-11
+
+- ICC Lab coverage: image-icc-lab maps CMYK 0 to white and CMYK 255 to
+  black through a PCS-Lab mft2 A2B0 table (53 raster fixtures).
+
+
 ## 0.46.0 - 2026-12-11
 
 - CalRGB coverage: image-calrgb checks a saturated red stays red and neutral 128 becomes 188 (52 raster fixtures).
