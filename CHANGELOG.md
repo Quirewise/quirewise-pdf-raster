@@ -1,5 +1,10 @@
 ﻿# Changelog
 
+## 0.45.0 - 2026-12-11
+
+- ICC gray coverage: image-icc-gray maps 0 to black, 128 to ~187 and 255 to white through a gamma-1 kTRC (51 raster fixtures).
+
+
 ## 0.44.0 - 2026-12-11
 
 - ICC CMYK coverage: the image-icc-cmyk fixture maps CMYK 0 to white and CMYK 255 to black through an mft2 A2B0 CLUT (50 raster fixtures).

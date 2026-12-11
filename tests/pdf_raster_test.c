@@ -1382,6 +1382,27 @@ static void test_icc_cmyk(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_icc_gray(void) {
+    QwPdfViewDoc *doc = open_fixture("image-icc-gray.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    const uint8_t *mid;
+    CHECK(doc != NULL, "icc gray fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "icc gray page rasterizes");
+    CHECK(pixel_at(&image, 15, 25)[0] < 20, "gray 0 stays black");
+    mid = pixel_at(&image, 55, 25);
+    CHECK(mid[0] >= 182 && mid[0] <= 192 && mid[1] == mid[0] &&
+              mid[2] == mid[0], "kTRC gamma 1 lifts mid grey to ~187");
+    CHECK(is_white(pixel_at(&image, 85, 25)), "gray 255 stays white");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -1418,6 +1439,7 @@ int main(void) {
     test_ocg_softmask_pattern();
     test_lab_image();
     test_icc_cmyk();
+    test_icc_gray();
     test_thumbnail();
     test_combo_scene();
     test_annotation_types();
