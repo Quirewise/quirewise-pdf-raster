@@ -1,5 +1,11 @@
 ﻿# Changelog
 
+## 0.49.0 - 2026-12-11
+
+- ICC mft1 coverage: image-icc-mft1 maps a CMYK LUT8 white corner to
+  white and the rest to black (55 raster fixtures).
+
+
 ## 0.48.0 - 2026-12-11
 
 - CalGray coverage: image-calgray maps 0 to black, 128 to ~219 with
