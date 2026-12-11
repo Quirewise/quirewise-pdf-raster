@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 0.52.0 - 2026-12-11
+
+- ICC mAB/mBA fixtures now use a green CLUT corner (proving the colour
+  conversion) and add an A-curve fixture whose CMYK 0/255 swap corners
+  (58 raster fixtures).
+
+
 ## 0.51.0 - 2026-12-11
 
 - ICC mBA coverage: image-icc-mba maps the white CLUT corner to white
