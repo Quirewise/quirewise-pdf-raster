@@ -1449,6 +1449,27 @@ static void test_icc_lab(void) {
     qw_pdf_view_close(doc);
 }
 
+
+static void test_calgray(void) {
+    QwPdfViewDoc *doc = open_fixture("image-calgray.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    const uint8_t *mid;
+    CHECK(doc != NULL, "calgray fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "calgray page rasterizes");
+    CHECK(pixel_at(&image, 15, 25)[0] < 20, "CalGray 0 stays black");
+    mid = pixel_at(&image, 45, 25);
+    CHECK(mid[0] >= 214 && mid[0] <= 224 && mid[1] == mid[0] &&
+              mid[2] == mid[0], "gamma 0.5 lifts 128 to ~219");
+    CHECK(is_white(pixel_at(&image, 85, 25)), "CalGray 255 stays white");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
 int main(void) {
     test_options();
     test_fill_rect();
@@ -1488,6 +1509,7 @@ int main(void) {
     test_icc_gray();
     test_calrgb();
     test_icc_lab();
+    test_calgray();
     test_thumbnail();
     test_combo_scene();
     test_annotation_types();

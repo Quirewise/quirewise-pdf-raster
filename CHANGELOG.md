@@ -1,5 +1,11 @@
 ﻿# Changelog
 
+## 0.48.0 - 2026-12-11
+
+- CalGray coverage: image-calgray maps 0 to black, 128 to ~219 with
+  gamma 0.5 and 255 to white (54 raster fixtures).
+
+
 ## 0.47.0 - 2026-12-11
 
 - ICC Lab coverage: image-icc-lab maps CMYK 0 to white and CMYK 255 to
