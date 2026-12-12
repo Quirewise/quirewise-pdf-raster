@@ -465,6 +465,35 @@ static void test_text(void) {
 }
 
 
+/* The subset font in this fixture is tagged 'true' and only carries a legacy
+ * Macintosh cmap, and its character codes are 0x01..0x0B (no printable UTF-8).
+ * Both facts used to make the page rasterize blank. */
+static void test_subset_code_text(void) {
+    QwPdfViewDoc *doc = open_fixture("simple-tounicode.pdf");
+    QwPdfRasterImage image;
+    QwPdfRasterOptions options;
+    size_t i;
+    size_t dark = 0u;
+
+    CHECK(doc != NULL, "subset-code fixture opens");
+    if (doc == NULL) return;
+    memset(&image, 0, sizeof(image));
+    qw_pdf_raster_options_init(&options);
+    CHECK(qw_pdf_raster_page(doc, 0u, &options, &image) == QW_STATUS_OK,
+          "subset-code page rasterizes");
+    CHECK(image.ops_skipped == 0u, "subset-code text op is applied");
+    for (i = 0u; i < (size_t)image.width * (size_t)image.height; ++i) {
+        const uint8_t *p = image.pixels + i * 4u;
+        if (p[0] < 80u && p[1] < 80u && p[2] < 80u) {
+            ++dark;
+        }
+    }
+    CHECK(dark > 300u, "subset-code glyphs are drawn");
+    qw_pdf_raster_image_free(&image);
+    qw_pdf_view_close(doc);
+}
+
+
 static void test_cff_text(void) {
     QwPdfViewDoc *doc = open_fixture("cff-text.pdf");
     QwPdfRasterImage image;
@@ -1686,6 +1715,7 @@ int main(void) {
     test_repeated_text();
     test_text_differences();
     test_cff_text();
+    test_subset_code_text();
     test_type0_text();
     test_type0_cff_text();
     test_soft_mask();
