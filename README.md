@@ -32,8 +32,8 @@ be uploaded as a texture or written as PNG by a host.
 - 截断：预算不足时 `allow_truncated` 保留整宽、裁剪行，`image.truncated` 置 1；
 - 加密句柄：`ERR_SECURITY`。
 
-暂不支持（计入 `ops_skipped`）：文本、图像（XObject/内联）、描边、径向渐变、
-网格阴影、透明组。
+`ops_skipped` 只统计无法识别的显示列表 op kind（未知 op 按 `size` 跳过），
+文本、图像、描边、径向渐变、网格阴影与透明组均已实现。
 
 ## 缩略图
 
