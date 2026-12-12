@@ -1,3 +1,5 @@
+> **已合并（2026-12-12）**：本仓库与另外两个 PDF 组件仓库合并为 [quirewise-pdf-sdk](https://github.com/Quirewise/quirewise-pdf-sdk)。本仓库的代码位于新仓库的 `raster/` 子目录，完整历史已导入。本仓库已归档，只读。
+
 # Quirewise PDF raster
 
 RGBA8 rasterizer for the Quirewise PDF display list. It consumes
